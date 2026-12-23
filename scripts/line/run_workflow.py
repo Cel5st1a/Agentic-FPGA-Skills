@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import time
 import traceback
 from contextlib import contextmanager
@@ -662,7 +663,49 @@ def workflow(deployment, cases, runtime_path, output):
     return finalize(output)
 
 
+def dispatch_gowin(argv):
+    router = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    router.add_argument("--runtime", type=Path)
+    router.add_argument("--finalize", type=Path)
+    router.add_argument("--deployment", type=Path)
+    router.add_argument("--cases", type=Path)
+    options, remaining = router.parse_known_args(argv)
+    if options.finalize:
+        plan = options.finalize / "plan.json"
+        if not plan.is_file() or read_json(plan).get("board") != "TangMega138K":
+            return None
+    elif not options.runtime or read_json(options.runtime).get("eda_vendor") != "gowin":
+        return None
+
+    from run_gowin_workflow import main
+
+    if options.finalize:
+        return main(["--finalize", str(options.finalize), *remaining])
+    if options.cases:
+        router.error("Gowin generates its DSE matrix from --min-candidates and --dsp-cap")
+    if options.deployment:
+        deployment = yaml.safe_load(options.deployment.read_text(encoding="utf-8-sig"))
+        model, verification = deployment["model"], deployment["verification"]
+        home = options.deployment.resolve().parent
+        translated = [
+            "--model", str(home / model["path"]), "--inputs", str(home / verification["inputs"]),
+            "--board", deployment["board"], "--clock-mhz", str(1000 / deployment["clock_period_ns"]),
+            "--atol", str(verification.get("atol", 0.001)),
+            "--rtol", str(verification.get("rtol", 0.001)),
+        ]
+        associated = model.get("associated_files", [])
+        if len(associated) > 1:
+            router.error("Gowin accepts a single companion weights file")
+        if associated:
+            translated += ["--weights", str(home / associated[0])]
+        remaining = translated + remaining
+    return main(["--runtime", str(options.runtime), *remaining])
+
+
 if __name__ == "__main__":
+    routed = dispatch_gowin(sys.argv[1:])
+    if routed is not None:
+        raise SystemExit(routed)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-rank", nargs=2, type=Path)
     parser.add_argument("--finalize", type=Path)

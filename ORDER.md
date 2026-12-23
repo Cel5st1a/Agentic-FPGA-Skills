@@ -279,3 +279,11 @@ Vitis/hls4ml 1.3.0 的生成工程自动加入按结构选择的显式池化兼�
 ## Odatix implementation batches
 
 When several candidates are needed, see [Odatix candidate batches](docs/odatix-candidate-batches.md). Candidate batching is optional. For a single implementation use the existing one-run build path unless the task is explicitly testing the Odatix path.
+
+## TangMega138K (Gowin) 路线
+
+1. 用 [TangMega138K 已核实硬件事实](../../reference/board-manuals/TangMega138K-verified-facts.md) 和 [本地 runtime](../../runtime-gowin.json) 确认板卡、时钟、工具与台架。每次运行使用指定的全新 `runs/<RUN_ID>`，按根目录 AGENTS.md 隔离。
+2. 已完成 100 MHz 实板验证的 15 款模型覆盖 Keras 2/3、QKeras、ONNX/QONNX，以及 Conv1D、Conv2D、MaxPool、UpSampling、BN、ELU、Softsign、LeakyReLU 和 Concat 等算子。[gowin-convert](gowin-convert/SKILL.md) 执行 G1 原始浮点、G2 定点及 G3 XSim RTL。工作流从 G1 的输入与逐层动态范围自动确定位宽，从图规模规划 MAC 并行度，并按帧几何自动启用稳定输入与片上 RAM 收发。G2 或 G3 失败的候选立即停止。波形编码器使用各自扣除先验后的冻结 JSON 输入。
+3. [gowin-manager](gowin-manager/SKILL.md) 生成 100 MHz PLL 板级封装并串行构建。签核要求 Setup、Hold、Removal、Recovery 均非负，Pin Audit 通过且所有资源在容量内。指定 DSP 上限时同时执行该门禁。
+4. `program_gowin` 核验当前位流与 I/O Scope 并仅使用 SRAM 下载，通过已核验的 UART 桥执行 2 条探活，再按输入条数采集 G4。已验证样本数包括 256 和 100。
+5. [fpga-nn-deploy](fpga-nn-deploy/SKILL.md) 使用 `run_gowin_workflow.py` 一键执行上述流程。Gowin 构建与上板共用单 EDA 锁。Odatix 4.0.0 原生排序以 G4 板内周期中位数和 DSP18×18 等效用量为目标。独立调用 `--finalize` 复核当次存档的哈希、数值、时序、编程与 UART 原始证据，并签发 Playbook 附录 B.3 JSON 和 Markdown 报告。

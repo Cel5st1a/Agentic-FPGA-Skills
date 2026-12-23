@@ -29,7 +29,9 @@ def effective_identity(project):
     return hashlib.sha256(json.dumps(record).encode()).hexdigest()
 
 
-def compare_levels(levels):
+def compare_levels(levels, atol=0.001, rtol=0.001):
+    if not all(math.isfinite(x) and x >= 0 for x in (atol, rtol)):
+        raise ValueError("invalid numerical tolerances")
     if set(levels) != set(LEVELS):
         raise ValueError("all four numerical levels are required")
     arrays = {key: np.asarray(value, dtype=np.float64) for key, value in levels.items()}
@@ -44,13 +46,16 @@ def compare_levels(levels):
     for left, right in itertools.combinations(LEVELS, 2):
         expected, actual = arrays[left], arrays[right]
         errors = np.abs(actual - expected)
-        ratios = errors / (0.001 + 0.001 * np.abs(expected))
-        indices = np.argwhere(ratios > 1)
+        limits = atol + rtol * np.abs(expected)
+        ratios = np.divide(errors, limits, out=np.zeros_like(errors), where=limits > 0)
+        indices = np.argwhere(errors > limits)
         pairs[f"{left}-{right}"] = {
             "values": first.size,
             "violations": len(indices),
             "max_abs_error": float(errors.max()),
-            "max_tolerance_ratio": float(ratios.max()),
+            "max_tolerance_ratio": (
+                None if np.any((limits == 0) & (errors > 0)) else float(ratios.max())
+            ),
             "first_differences": [
                 {
                     "sample": int(i),

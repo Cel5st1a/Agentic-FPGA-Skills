@@ -7,10 +7,13 @@ the copyright statement is retained and derivative works retain the original
 copyright notice and associated disclaimer. Those headers are preserved verbatim;
 the repository's MIT license does not replace them.
 
-Vivado, Vitis, hls4ml, TensorFlow, PyTorch, ONNX and other external tools retain
-their respective licenses. This repository contains integration scripts and
-configuration, not distributions of the proprietary EDA tools, licenses or board
-manuals. References to vendors and products do not imply endorsement.
+AMD/Xilinx Vivado and Vitis HLS, Intel/Altera Quartus Prime Pro, HLS IP Gen
+(oneAPI/SYCL), Questa FPGA Edition, Gowin EDA and Gowin Programmer, hls4ml,
+TensorFlow/Keras, QKeras, PyTorch, ONNX/QONNX, and other external tools retain
+their respective licenses. This repository contains integration scripts,
+compatibility wrappers, board metadata, and documentation — not distributions
+of proprietary EDA tools, licenses, trained models, or vendor board manuals.
+References to vendors and products do not imply endorsement.
 
 Odatix integration uses the separately installed Odatix 4.0.0 Python package and
 its Workflow and design-space exploration APIs. Odatix itself is not vendored

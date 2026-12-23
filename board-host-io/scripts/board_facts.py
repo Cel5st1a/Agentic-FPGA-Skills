@@ -26,6 +26,8 @@ profile the build was made with.
 
 from __future__ import annotations
 
+import math
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,6 +38,8 @@ CLOCK_KINDS = ("differential", "single_ended")
 CLOCK_PORTS = {"differential": ("sys_clk_p", "sys_clk_n"), "single_ended": ("sys_clk",)}
 
 HOST_PORTS = ("rst_n", "uart_rx", "uart_tx")
+GOWIN_BOARD_ID = "TangMega138K"
+VOLATILE_SRAM_ONLY = "volatile_sram_only"
 
 
 class BoardFactError(ValueError):
@@ -119,6 +123,41 @@ def _clock_kind(declared: dict, where: str) -> tuple[str, tuple[str, ...]]:
 
 
 @dataclass(frozen=True)
+class GowinFacts:
+    family: str
+    package: str
+    device_version: str
+    lut4_max: int
+    ff_max: int
+    bsram_max: int
+    dsp_18x18_equiv: int
+    vendor_reg: int
+    clock_bank: int
+    clock_vccio: float
+    core_clock_source: str
+    reset_bank: int
+    reset_vccio: float
+    reset_active_low: bool
+    reset_pull_mode: str
+    pll_lock_release_policy: str
+    uart_bank: int
+    uart_vccio: float
+    uart_baudrate: int
+    uart_data_bits: int
+    uart_parity: str
+    uart_stop_bits: int
+    uart_port: str
+    jtag_cable: str
+    jtag_cable_index: int
+    jtag_idcode: str
+
+    @property
+    def caps(self) -> dict[str, int]:
+        return {"lut": self.lut4_max, "ff": self.ff_max,
+                "dsp": self.dsp_18x18_equiv, "bram": self.bsram_max}
+
+
+@dataclass(frozen=True)
 class BoardFacts:
     """Board-facing facts, with the profile they came from and their provenance."""
 
@@ -142,6 +181,8 @@ class BoardFacts:
     jtag_cable_serial: str | None = None
     jtag_mode: str | None = None
     provenance: dict = field(default_factory=dict)
+    eda_vendor: str | None = None
+    gowin: GowinFacts | None = None
 
     # ---------------------------------------------------------------- derived views
 
@@ -155,7 +196,7 @@ class BoardFacts:
         return self.clock_ports + HOST_PORTS
 
     def to_record(self) -> dict:
-        return {
+        record = {
             "board_id": self.board_id, "part": self.part,
             "pins_profile": str(self.profile_path),
             "clock": {"kind": self.clock_kind, "pins": list(self.clock_pins),
@@ -173,12 +214,163 @@ class BoardFacts:
                      "cable_serial": self.jtag_cable_serial, "mode": self.jtag_mode},
             "provenance": dict(self.provenance),
         }
+        if self.gowin is not None:
+            gowin = self.gowin
+            record.update(eda_vendor=self.eda_vendor, caps=gowin.caps)
+            record["fpga"] = {
+                "family": gowin.family, "package": gowin.package,
+                "device_version": gowin.device_version, "vendor_reg": gowin.vendor_reg,
+            }
+            record["clock"].update(bank=gowin.clock_bank, vccio=gowin.clock_vccio,
+                                   core_clock_source=gowin.core_clock_source)
+            record["reset"].update(
+                bank=gowin.reset_bank, vccio=gowin.reset_vccio,
+                active_low=gowin.reset_active_low, pull_mode=gowin.reset_pull_mode,
+                pll_lock_release_policy=gowin.pll_lock_release_policy,
+            )
+            record["uart"].update(bank=gowin.uart_bank, vccio=gowin.uart_vccio,
+                                  baudrate=gowin.uart_baudrate, data_bits=gowin.uart_data_bits,
+                                  parity=gowin.uart_parity, stop_bits=gowin.uart_stop_bits)
+            record["uart"]["host_bridge"]["port"] = gowin.uart_port
+            record["jtag"].update(cable=gowin.jtag_cable, cable_index=gowin.jtag_cable_index,
+                                  idcode=gowin.jtag_idcode, device_name=self.jtag_target_name)
+        return record
+
+
+def _reject_placeholders(value, where: str) -> None:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if isinstance(key, str) and "TBD" in key.upper():
+                raise BoardFactError(f"{where} contains a TBD key: {key!r}")
+            _reject_placeholders(item, f"{where}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _reject_placeholders(item, f"{where}[{index}]")
+    elif isinstance(value, str) and "TBD" in value.upper():
+        raise BoardFactError(f"{where} contains a TBD value")
+
+
+def _gowin_fields(block, where: str, **fields) -> dict:
+    if not isinstance(block, dict):
+        raise BoardFactError(f"{where} must be a mapping")
+    for key, expected in fields.items():
+        value = _require(block, key, where)
+        if expected is str:
+            valid = isinstance(value, str) and bool(value.strip())
+        elif expected is int:
+            valid = type(value) is int and value > 0
+        elif expected is float:
+            valid = type(value) in (int, float) and math.isfinite(value) and value > 0
+        elif expected is dict:
+            valid = isinstance(value, dict)
+        else:
+            valid = type(value) is type(expected) and value == expected
+        if not valid:
+            raise BoardFactError(f"{where}.{key} expects {expected!r}, got {value!r}")
+    return block
+
+
+def _load_gowin(profile: dict, where: str) -> GowinFacts:
+    _reject_placeholders(profile, where)
+    _gowin_fields(
+        profile, where, board_id=GOWIN_BOARD_ID, eda_vendor="gowin",
+        board_name=str, vendor=str, default_target=False, manual_path=str,
+        dock_revisions=["31004", "31005"], sources=dict,
+        fpga=dict, board_pins=dict, peripherals=dict, jtag=dict,
+    )
+    _provenance(profile, where)
+    fpga = _gowin_fields(
+        profile["fpga"], f"{where}.fpga", family=str, part=str, package=str, device_version=str,
+        lut4_max=int, ff_max=int, bsram_max=int, dsp_18x18_equiv=int, vendor_reg=int,
+    )
+    _provenance(fpga, f"{where}.fpga")
+    pins = _gowin_fields(profile["board_pins"], f"{where}.board_pins", clock=dict, reset=dict)
+    clock = _gowin_fields(
+        pins["clock"], f"{where}.board_pins.clock", kind="single_ended", pin=str, iostandard=str,
+        frequency_mhz=float, core_frequency_mhz=float, core_clock_source="pll",
+        bank=int, vccio=float, pull_mode=str,
+    )
+    reset = _gowin_fields(
+        pins["reset"], f"{where}.board_pins.reset", port="rst_n", pin=str, iostandard=str,
+        bank=int, vccio=float, active_low=True, pull_mode="UP",
+        pll_lock_release_policy="negedge_100mhz_then_4stage_sync",
+    )
+    uart = _gowin_fields(
+        profile["peripherals"].get("uart"), f"{where}.peripherals.uart",
+        fpga_rxd=str, fpga_txd=str, iostandard=str, bank=int, vccio=float,
+        baudrate=int, data_bits=8, parity="none", stop_bits=1, host_bridge=dict,
+    )
+    bridge = _gowin_fields(
+        uart["host_bridge"], f"{where}.peripherals.uart.host_bridge",
+        chip=str, usb_vid=str, usb_pid=str, serial_number=str, port=str,
+    )
+    jtag = _gowin_fields(
+        profile["jtag"], f"{where}.jtag", mode=VOLATILE_SRAM_ONLY, cable="USB Debugger A",
+        cable_index=4, cable_serial=str, device_name=str, target_name=str, idcode=str,
+    )
+    _provenance(jtag, f"{where}.jtag")
+    if jtag["device_name"] != jtag["target_name"]:
+        raise BoardFactError(f"{where}.jtag device_name and target_name must agree")
+    if not re.fullmatch(r"0x[0-9a-fA-F]{8}", jtag["idcode"]):
+        raise BoardFactError(f"{where}.jtag.idcode must be a 32-bit hexadecimal IDCODE")
+    for key in ("usb_vid", "usb_pid"):
+        if not re.fullmatch(r"[0-9a-fA-F]{4}", bridge[key]):
+            raise BoardFactError(
+                f"{where}.peripherals.uart.host_bridge.{key} must be four hex digits"
+            )
+    if not (
+        re.fullmatch(r"[0-9A-Za-z]+A", jtag["cable_serial"])
+        and bridge["serial_number"] == jtag["cable_serial"][:-1] + "B"
+    ):
+        raise BoardFactError(f"{where} must declare the paired FTDI A and B channel serials")
+    if len({clock["pin"], reset["pin"], uart["fpga_rxd"], uart["fpga_txd"]}) != 4:
+        raise BoardFactError(f"{where} assigns more than one host port to the same FPGA pin")
+
+    sources = _gowin_fields(
+        profile["sources"], f"{where}.sources", audit=dict, cst=dict, dock=dict,
+        som=dict, ppt=dict, synthesis_report=dict,
+    )
+    dock = _gowin_fields(sources["dock"], f"{where}.sources.dock",
+                         **dict.fromkeys(profile["dock_revisions"], dict))
+    som = _gowin_fields(sources["som"], f"{where}.sources.som",
+                        **dict.fromkeys(("30351", "30353", "30354"), dict))
+    documents = {key: sources[key] for key in ("audit", "cst", "ppt", "synthesis_report")}
+    documents.update({f"dock.{rev}": entry for rev, entry in dock.items()})
+    documents.update({f"som.{rev}": entry for rev, entry in som.items()})
+    for name, entry in documents.items():
+        location = f"{where}.sources.{name}"
+        _gowin_fields(entry, location, path=str, sha256=str)
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", entry["sha256"]):
+            raise BoardFactError(f"{location}.sha256 must be a 64-digit SHA-256")
+    if profile["manual_path"] not in {entry["path"] for entry in dock.values()}:
+        raise BoardFactError(f"{where}.manual_path must reference an audited Dock schematic")
+
+    return GowinFacts(
+        family=fpga["family"], package=fpga["package"], device_version=fpga["device_version"],
+        lut4_max=fpga["lut4_max"], ff_max=fpga["ff_max"], bsram_max=fpga["bsram_max"],
+        dsp_18x18_equiv=fpga["dsp_18x18_equiv"], vendor_reg=fpga["vendor_reg"],
+        clock_bank=clock["bank"], clock_vccio=clock["vccio"],
+        core_clock_source=clock["core_clock_source"],
+        reset_bank=reset["bank"], reset_vccio=reset["vccio"],
+        reset_active_low=reset["active_low"], reset_pull_mode=reset["pull_mode"],
+        pll_lock_release_policy=reset["pll_lock_release_policy"],
+        uart_bank=uart["bank"], uart_vccio=uart["vccio"], uart_baudrate=uart["baudrate"],
+        uart_data_bits=uart["data_bits"], uart_parity=uart["parity"],
+        uart_stop_bits=uart["stop_bits"], uart_port=bridge["port"],
+        jtag_cable=jtag["cable"], jtag_cable_index=jtag["cable_index"], jtag_idcode=jtag["idcode"],
+    )
 
 
 def load_facts(profile: dict, profile_path: Path | str) -> BoardFacts:
     """Read and validate every board fact a host-path build needs."""
     path = Path(profile_path)
     where = f"board profile {path}"
+    if not isinstance(profile, dict):
+        raise BoardFactError(f"{where} must be a mapping")
+    gowin = None
+    if (profile.get("eda_vendor") == "gowin" or profile.get("board_id") == GOWIN_BOARD_ID
+            or profile.get("id") == GOWIN_BOARD_ID or path.parent.name == GOWIN_BOARD_ID):
+        gowin = _load_gowin(profile, where)
     board_id = str(_require(profile, "board_id", where)) if profile.get("board_id") \
         else str(_require(profile, "id", where))
     fpga = profile.get("fpga") or {}
@@ -220,6 +412,11 @@ def load_facts(profile: dict, profile_path: Path | str) -> BoardFacts:
     bridge_serial = bridge.get("serial_number")
 
     jtag = profile.get("jtag") or {}
+    provenance = {"clock": clock_provenance, "reset": reset_provenance,
+                  "uart": uart_provenance, "uart_host_bridge": bridge_provenance}
+    if gowin is not None:
+        provenance.update(board=profile["provenance"], fpga=fpga["provenance"],
+                          jtag=jtag["provenance"])
     return BoardFacts(
         profile_path=path, board_id=board_id, part=str(part),
         clock_kind=kind, clock_pins=pins, clock_iostandard=str(clock_standard),
@@ -233,8 +430,7 @@ def load_facts(profile: dict, profile_path: Path | str) -> BoardFacts:
         jtag_target_name=jtag.get("target_name"),
         jtag_cable_serial=jtag.get("cable_serial"),
         jtag_mode=jtag.get("mode"),
-        provenance={"clock": clock_provenance, "reset": reset_provenance,
-                    "uart": uart_provenance, "uart_host_bridge": bridge_provenance},
+        provenance=provenance, eda_vendor=profile.get("eda_vendor"), gowin=gowin,
     )
 
 

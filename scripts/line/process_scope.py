@@ -334,15 +334,25 @@ def _launch(job, argv, cwd, env, console):
         KERNEL.DeleteProcThreadAttributeList(storage)
 
 
-def _wait(process):
+class ProcessDeadlineExceeded(TimeoutError):
+    """The dispatcher exceeded its requested runtime."""
+
+
+def _wait(process, timeout=None):
+    deadline = None if timeout is None else time.monotonic() + timeout
     while True:
-        result = KERNEL.WaitForSingleObject(process, 100)
+        interval = 100
+        if deadline is not None:
+            interval = max(0, min(interval, int((deadline - time.monotonic()) * 1000)))
+        result = KERNEL.WaitForSingleObject(process, interval)
         if result == 0:
             code = w.DWORD()
             _checked(KERNEL.GetExitCodeProcess(process, c.byref(code)))
             return code.value
         if result != WAIT_TIMEOUT:
             raise c.WinError(c.get_last_error())
+        if deadline is not None and time.monotonic() >= deadline:
+            raise ProcessDeadlineExceeded(f"Windows process exceeded {timeout} seconds")
 
 
 def _drain(job):
@@ -393,7 +403,7 @@ def _wait_for_guard(guard, proof, name):
     raise RuntimeError("Windows process-scope observer did not open the job")
 
 
-def run_owned(argv, *, cwd, console, env=None, bind=None):
+def run_owned(argv, *, cwd, console, env=None, bind=None, timeout=None):
     """Run a dispatcher in a named kill-on-close job and persist its cleanup proof."""
     cwd = Path(cwd).resolve()
     proof = cwd / PROCESS_PROOF
@@ -456,7 +466,7 @@ def run_owned(argv, *, cwd, console, env=None, bind=None):
         write_process_proof(proof, record)
         if KERNEL.ResumeThread(process.thread) == 0xFFFFFFFF:
             raise c.WinError(c.get_last_error())
-        record["returncode"] = _wait(process.process)
+        record["returncode"] = _wait(process.process, timeout)
         return record["returncode"]
     except BaseException as exc:
         if record is not None:

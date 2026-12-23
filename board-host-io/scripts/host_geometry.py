@@ -259,9 +259,21 @@ def _core_facts(contract: dict, wrapper: dict, references=None) -> tuple:
             _equal(f"geometry source {side} grid", grid, _grid(actual_source[side]["grid"], side))
         _equal("geometry source input elements", in_elements, actual_source["input"]["elements"])
     else:
-        for field, grid in (("rom_image.grid", in_grid), ("output_grid", out_grid)):
-            if grid != (total, integer):
-                _fail(field, f"contract precision {precision}", f"ap_fixed<{grid[0]},{grid[1]}>")
+        input_precision = contract.get("input_precision", precision)
+        expected_in = parse_precision(input_precision)
+        if input_precision != precision and (
+            contract.get("board") != "TangMega138K"
+            or style != AP_VLD_STYLE
+            or expected_in[0] > total
+            or expected_in[0] - expected_in[1] != total - integer
+        ):
+            _fail("input_precision", "same binary point on the TangMega138K parallel core", input_precision)
+        for field, grid, expected, label in (
+            ("rom_image.grid", in_grid, expected_in, input_precision),
+            ("output_grid", out_grid, (total, integer), precision),
+        ):
+            if grid != expected:
+                _fail(field, f"contract precision {label}", f"ap_fixed<{grid[0]},{grid[1]}>")
     if style == AP_VLD_STYLE:
         ports = interface.get("result_outputs")
         if (
