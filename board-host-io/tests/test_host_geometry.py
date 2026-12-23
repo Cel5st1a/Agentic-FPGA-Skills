@@ -78,6 +78,26 @@ def test_ceil_remainder_pads_the_bus_but_not_the_element_stride():
     assert geometry.out_words_bits == 24
 
 
+def test_gowin_narrow_input_preserves_binary_point():
+    module = load()
+    precision = "ap_fixed<18,14>"
+    deployment = dict(contract(precision, elements=625), board="TangMega138K",
+                      input_precision="ap_fixed<5,1>")
+    wrapper = wrapper_record(elements=625, width=5, precision=precision)
+    wrapper["rom_image"]["grid"] = {"total_bits": 5, "integer_bits": 1}
+    wrapper["interface"]["input_bits"] = 625 * 5
+    geometry = module.geometry_from_contract(deployment, wrapper=wrapper)
+    assert geometry.payload_bytes == 391
+    assert geometry.out_element_bits == 18
+    assert geometry.scale_in == geometry.scale_out == 16
+    with pytest.raises(ValueError, match="input_precision"):
+        module.geometry_from_contract(dict(deployment, board="AX7A200B"), wrapper=wrapper)
+    with pytest.raises(ValueError, match="input_precision"):
+        module.geometry_from_contract(
+            dict(deployment, input_precision="ap_fixed<5,2>"), wrapper=wrapper
+        )
+
+
 def test_single_element_and_single_output_are_allowed():
     geometry = synthetic_geometry(
         load(), contract("ap_fixed<8,4>", elements=1), references=references(width=1)

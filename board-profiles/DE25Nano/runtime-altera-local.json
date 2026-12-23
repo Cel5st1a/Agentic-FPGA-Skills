@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "role": "local_all_in_one_workstation",
+  "execution_mode": "local_only",
+  "eda_vendor": "altera",
+  "board_id": "DE25Nano",
+  "status": "official_revb_hardware_verified",
+  "verified_at": "2026-11-26T14:49:41+08:00",
+  "host": {
+    "computer_name": "<local-windows-host>",
+    "os_caption": "Microsoft Windows 11 家庭版 中文版",
+    "os_build": "26200",
+    "os_architecture": "64-bit",
+    "logical_processors": 16,
+    "ram_gb": 31.26,
+    "drive_c_free_gb": 477.0,
+    "drive_d_free_gb": 543.6,
+    "recommended_physical_nic_for_questa_license": {
+      "windows_adapter": "Realtek Gaming 2.5GbE Family Controller (以太网)",
+      "wsl_interface": "eth2",
+      "hostid_ether": "<stable-nic-hostid>",
+      "note": "Stable onboard wired NIC exposed consistently in WSL2 mirrored mode even when cable is unplugged; avoid Hyper-V 00155d* and TAP 00ff* virtual NICs."
+    },
+    "wslconfig_path": "<user-home>\\.wslconfig",
+    "wslconfig_applied": {
+      "networkingMode": "mirrored",
+      "memory": "24GB",
+      "processors": 12,
+      "swap": "32GB",
+      "swapFile": "<wsl-swap-path>\\wsl-swap.vhdx",
+      "autoMemoryReclaim": "gradual"
+    },
+    "wsl_distro_primary": "Ubuntu-24.04",
+    "wsl_verified_resources": {
+      "nproc": 12,
+      "ram_gib": 23,
+      "swap_gib": 32
+    },
+    "ahls_container_os": "Ubuntu 22.04.5 LTS (Apptainer ubuntu-ahls.sif)"
+  },
+  "local_project_root": "<project-root>",
+  "wsl_project_root": "/mnt/<drive>/<project-root>",
+  "runs_root": "<project-root>\\runs",
+  "single_eda_lock_file": "<project-root>\\runs\\.eda-altera.lock",
+  "python_control": "<project-root>\\framework\\.venv\\Scripts\\python.exe",
+  "python_control_version": "3.12.10",
+  "python_qkeras": "/home/<user>/envs/qkeras_hls4ml/bin/python",
+  "python_onnx": "/home/<user>/envs/onnx_hls4ml/bin/python",
+  "python_onnx_verified": {
+    "hls4ml": "1.3.1",
+    "onnx": "1.17.0",
+    "onnxruntime": "1.20.1",
+    "numpy": "2.5.5"
+  },
+  "python_k1": "/home/<user>/envs/k1_hls4ml/bin/python",
+  "python_k1_verified": {
+    "python": "3.10.22",
+    "tensorflow_cpu": "2.13.1",
+    "keras": "2.13.1",
+    "hls4ml": "1.3.1",
+    "quantizers": "1.2.2",
+    "numpy": "1.24.3",
+    "h5py": "3.11.0",
+    "available_backends": [
+      "catapult",
+      "libero",
+      "oneapi",
+      "quartus",
+      "symbolicexpression",
+      "vitis",
+      "vivado",
+      "vivadoaccelerator"
+    ],
+    "preferred_altera_backend": "oneapi",
+    "frozen_k1_load_ok": true
+  },
+  "python_mlp": "/home/<user>/envs/mlp_keras3/bin/python",
+  "python_mlp_verified": {
+    "python": "3.12.3",
+    "tensorflow_cpu": "2.21.0",
+    "keras": "3.15.1",
+    "hls4ml": "1.3.1",
+    "numpy": "2.5.5",
+    "h5py": "3.14.0"
+  },
+  "odatix": "/home/<user>/envs/odatix/bin/odatix",
+  "odatix_verified": {
+    "python": "3.12.3",
+    "version": "4.0.0",
+    "non_dominated_sort_ok": true
+  },
+  "eda_host_wsl": {
+    "distro": "Ubuntu-24.04",
+    "ahls_root": "/home/<user>/tools/ahls-2026.1-auto-20261126-021615-476",
+    "ahls_launcher": "/home/<user>/tools/ahls-2026.1-auto-20261126-021615-476/bin/ahls-sh",
+    "ahls_bin_in_container": "/altera_hls/aclsycl/bin/ahls",
+    "ahls_version": "HLS IP Gen, Version 2026.1.0 Build 461da9be608f74678d9c52a2dc1cbb67c58d57fa",
+    "ahls_smoke_ok": true,
+    "quartus_root": "/home/<user>/altera_pro/26.1",
+    "quartus_version": "Quartus Prime Pro Edition 26.1.0 Build 110 03/26/2026 SC",
+    "quartus_sh": "/home/<user>/altera_pro/26.1/quartus/bin/quartus_sh",
+    "agilex5_part_count": 853,
+    "has_A5ED013BB32AE4SCS": true,
+    "quartus_agilex5_syn_smoke_ok": true,
+    "questa_vsim": "/home/<user>/altera_pro/26.1/questa_fse/bin/vsim",
+    "questa_vlog": "/home/<user>/altera_pro/26.1/questa_fse/bin/vlog",
+    "lmutil": "/home/<user>/altera_pro/26.1/questa_fse/linux_x86_64/lmutil",
+    "questa_version": "Questa Altera Starter FPGA Edition-64 2025.3",
+    "questa_license_env_var": "SALT_LICENSE_SERVER",
+    "questa_license_file": "/home/<user>/.altera.quartus/<questa-license-file>",
+    "questa_license_file_mode": "0600",
+    "questa_license_env_fixed": true,
+    "questa_license_verified_by_real_sim": true,
+    "questa_license_verification_evidence": "2026-11-26T13:55:42+08:00: real Verilog RTL sim (tb_lic_check) passed with 0 errors and REAL_RTL_SIM_RESULT a=17 b=25 sum=42 on both WSL host (rc=0) and ahls-sh container (rc=0).",
+    "pll_50_to_100_qip": "/home/<user>/iopll_50_to_100_build/iopll_50_to_100/iopll_50_to_100.qip",
+    "pll_50_to_100_ip": "/home/<user>/iopll_50_to_100_build/ip/iopll_50_to_100/iopll_50_to_100_iopll_0.ip"
+  },
+  "windows_bench": {
+    "programmer_root": "C:\\altera_pro\\26.1\\qprogrammer",
+    "programmer_version": "Quartus Prime Programmer Version 26.1.0 Build 110 03/26/2026 SC Pro Edition",
+    "quartus_pgm": "C:\\altera_pro\\26.1\\qprogrammer\\quartus\\bin64\\quartus_pgm.exe",
+    "jtagconfig": "C:\\altera_pro\\26.1\\qprogrammer\\quartus\\bin64\\jtagconfig.exe",
+    "jtag_server_service": {
+      "name": "JTAGServer",
+      "status": "Running",
+      "start_type": "Automatic"
+    },
+    "drivers_verified": {
+      "usb_blaster_iii": "Altera USB Blaster III (11/24/2025 1.1.2, usbblaster3.inf / oem102.inf)",
+      "ftdi_vcp_and_d2xx": "FTDI CDM Driver Package (07/05/2021 2.12.36.4, ftdibus.inf + ftdiport.inf)"
+    },
+    "jtag_mode": "volatile_sof_only",
+    "jtag_cable": "DE25-Nano [USB-1]",
+    "jtag_target_name": "A5EB013BB23BE4SCS",
+    "port": "COM7",
+    "port_enumeration": "Verified Rev. B: FPGA COM7; HPS COM6",
+    "baudrate": 115200,
+    "smoke_sample_indices": [
+      39,
+      45
+    ],
+    "de25nano_board_attached": true,
+    "sw5_msel": "111",
+    "hps_uart_port": "COM6",
+    "cable_serial": "TRWJQHBN",
+    "jtag_idcode": "4362C0DD"
+  },
+  "board_profile": "opt4-workflow/skills/board-profiles/DE25Nano/board_profile.yaml",
+  "part": "A5EB013BB23BE4SCS",
+  "part_provenance": "Official Rev. B golden_top.qsf SHA-256 de1431e72627743c7fa3ba7d6b8a833c54a28b9a3c0bfa76292126175bcea105; live jtagconfig IDCODE 4362C0DD",
+  "golden_top_qsf": "reference/board-manuals/DE25Nano/revB_official/Demonstration/FPGA/Golden_top/golden_top.qsf",
+  "caps": {
+    "resource_fraction_max": 1.0,
+    "dsp": 376,
+    "dsp_spec_baseline_total": 188,
+    "dsp_revb_fitter_available": 376,
+    "alm": 46800,
+    "reg": 187200,
+    "m20k": 358,
+    "alm_available": 46800,
+    "m20k_available": 358
+  },
+  "remaining_operator_actions": [],
+  "notes": "Sanitized public template derived from the DE25-Nano Rev. B local runtime; replace placeholder paths and verify local JTAG/UART bench identity before hardware use."
+}

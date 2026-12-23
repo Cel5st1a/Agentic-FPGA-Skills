@@ -1,6 +1,49 @@
-# FPGA 模型 → bitstream 与板级验证技能链
+# FPGA model deployment and board verification
 
-## 用户明确要求四组数值与多方案优选时
+## Vendor routing first
+
+| Board | Ordered path | G3 and board implementation |
+| --- | --- | --- |
+| `AX7A200B` | [Xilinx sequence](#ax7a200b-xilinx) | Vitis HLS CSim for the four-level workflow, Vivado implementation, volatile JTAG `.bit`, FPGA UART |
+| `DE25Nano` / DE25-Nano Rev. B | [Altera sequence](#de25-nano-altera) | Questa Starter RTL, Quartus Pro 26.1, volatile JTAG `.sof`, FPGA UART |
+| `TangMega138K` | [Gowin sequence](#tangmega138k-gowin) | XSim RTL, Gowin EDA (`gw_sh`) 100 MHz PLL implementation, volatile JTAG SRAM `.fs`, FPGA UART |
+
+Select the board from the user prompt before selecting tools. Read your workspace `AGENTS.md` (if present) and the [canonical entry](fpga-nn-deploy/SKILL.md). Use the board-specific profile and runtime; stop on missing hardware facts.
+
+## DE25-Nano Altera
+
+1. **Preflight and vendor routing.** Read the [Rev. B profile](board-profiles/DE25Nano/board_profile.md) and [local runtime](board-profiles/DE25Nano/runtime-altera-local.json). Confirm the requested requirements, local Windows and WSL2 tool paths, and bench availability. Rev. B uses `A5EB013BB23BE4SCS` at 100 MHz. Revalidate the actual JTAG and UART connection before programming.
+2. **Prepare.** Run `opt4-workflow/skills/scripts/line/prepare_task.py` for normalized samples, fresh original-model G1, `deployment.yaml`, and a bounded, plan-validated `cases.json`. Use the [seven supported formats and runtime routes](fpga-nn-deploy/SKILL.md#seven-supported-altera-model-formats-and-automatic-routing): Keras 2 JSON+H5, Keras 2 standalone H5, Keras 3 archive, Keras 3 standalone H5, ONNX, QONNX, and QKeras JSON+H5. The [16 live-board baselines](workflow-memory/SKILL.md#de25-nano-real-board-priors) provide prior candidate settings. Each execution uses fresh evidence.
+3. **Validate the plan.** Run `opt4-workflow/skills/scripts/line/run_altera_candidate.py --plan-only`. Check dependency order, effective runtime keys, paths, board facts, limits, and expected evidence. Prepare also validates each generated case plan.
+4. **Execute bounded Pareto.** Follow [workflow-manager](workflow-manager/SKILL.md) and run `opt4-workflow/skills/scripts/line/run_workflow.py --backend altera --execute`. Use the ordered stages below. Retain each failure and skip effective firmware duplicates. Continue through the case budget until two distinct candidates pass independently verified live G4, then rank by measured worst adapter cycles and Fitter DSP using native Odatix 4.0.0.
+5. **Independently finalize.** Run `opt4-workflow/skills/scripts/line/run_workflow.py --finalize` on a passing workflow. Revalidate numerical sources, raw UART and cycle evidence, provenance, static signoff, and the Odatix front and selection.
+6. **Report and record.** Run `opt4-workflow/skills/scripts/line/generate_report.py`. Use `--record-memory` for finalized live PASS, via [workflow-memory](workflow-memory/SKILL.md). For partial/failed archives, write the report alone and keep missing metrics unknown. The [PowerShell contract](fpga-nn-deploy/SKILL.md#six-step-execution-contract) supplies the exact commands and exit handling.
+
+### Altera execution order and gates
+
+| Stages | Skill | Required evidence |
+| --- | --- | --- |
+| `g1,convert,patch,g2` | [altera-hls-convert](altera-hls-convert/SKILL.md) | Fresh original-model inference, effective oneAPI arithmetic, patch evidence, independent G2 output and raw codes. G2 must meet G1 tolerance before EDA. |
+| `ahls,wrapper,board` | [altera-hls-convert](altera-hls-convert/SKILL.md) and [quartus-manager](quartus-manager/SKILL.md) | Real HLS IP Gen export, source-bound geometry, and board UART wrapper. `make_quartus_board.py` uses M20K BRAM-backed frame buffers for eligible wide scalar streams. |
+| `g3` | [questa-sim](questa-sim/SKILL.md) | Raw G3 codes bit-exact with G2, G3 within tolerance of G1, and two full sweeps with identical codes and core cycles. The candidate runner uses `--jobs 4` and `--batch-size min(verification.questa_batch_size, samples)`, default batch size 32. Stitch batches in sample order. |
+| `quartus` | [quartus-manager](quartus-manager/SKILL.md) | Quartus Pro 26.1 post-fit pin audit, nonnegative setup/hold/removal/recovery slack at 100 MHz, and post-fit ALM, register, M20K and DSP use within `resource_fraction_max: 1.0` by default. DSP utilization uses the Fitter denominator (376 on Rev. B), with 188 physical 27×27 blocks as a separate specification. A separate DSP limit applies only if requested. |
+| `program,g4` | [board-host-io](board-host-io/SKILL.md#de25-nano-altera-jtag-and-uart-g4) | Under exclusive bench access, validate part, cable, pin audit, and current `.sof` SHA-256 against `SHA256SUMS.txt`. Use volatile JTAG only. Run dynamic UART smoke and then capture the full sweep on validated COM7 with zero timeouts, bad frames, or retries. Require G4 raw codes bit-exact with G3 and G4 within G1 tolerance. |
+
+G1–G4 cover every output for every frozen sample in contract order. Preparation uses all supplied rows unless the user explicitly requests a prefix via `--samples`. Each floating-point comparison uses `abs(out - ref) <= atol + rtol * abs(ref)` with the contract tolerances, including zero. Stage comparisons to the original model use G1 as the reference. The workflow audit recomputes all six pairwise comparisons in addition to exact code gates. Explicit maximum-cycle limits use the measured worst G3 core and G4 adapter cycles.
+
+## TangMega138K Gowin
+
+1. Use the [TangMega138K board profile](board-profiles/TangMega138K/board_profile.yaml) and your local `runtime-gowin.json` to confirm board revision, clock, tools, and bench identity. Allocate a fresh `runs/<RUN_ID>` per independent attempt and keep runs isolated.
+2. Verified 100 MHz live-board models cover Keras 2/3, QKeras, ONNX/QONNX, and Conv1D, Conv2D, MaxPool, UpSampling, BatchNormalization, ELU, Softsign, LeakyReLU, and Concat operators. [gowin-convert](gowin-convert/SKILL.md) executes G1 original float, G2 fixed-point reference, and G3 XSim RTL simulation. The workflow determines bit widths from G1 input/layer dynamic ranges, plans MAC parallelism from graph size, and enables stable-input loading and on-chip RAM UART paths based on frame geometry. Candidates failing G2 or G3 stop immediately before EDA.
+3. [gowin-manager](gowin-manager/SKILL.md) generates the 100 MHz PLL board wrapper (with 100 MHz negedge `LOCK` sampling and 4-stage synchronous reset release) and builds serially. Signoff requires nonnegative Setup, Hold, Removal, and Recovery slacks, passing Pin Audit, and all resources within device capacity (plus any explicit `--dsp-cap` gate).
+4. `board-host-io/scripts/program_gowin.py` verifies the current `.fs` SHA-256 and I/O scope, loads via volatile SRAM JTAG only (`operation_index=2`), probes 2 samples over the verified UART bridge, and captures all scored G4 samples.
+5. [fpga-nn-deploy](fpga-nn-deploy/SKILL.md) orchestrates the full flow via `scripts/line/run_gowin_workflow.py` (also reachable via `scripts/line/run_workflow.py --backend gowin` or a `runtime-gowin.json` with `eda_vendor: gowin`). Gowin build and bench access share a single EDA lock. Native Odatix 4.0.0 ranks median G4 adapter cycles against DSP18×18 equivalents. Invoke `--finalize` independently to re-audit archived hashes, numerical comparisons, timing, programming, and raw UART evidence and emit the Playbook Appendix B.3 JSON and Markdown report.
+
+## AX7A200B Xilinx
+
+Use the following AX7A200B sections with the Xilinx toolchain and [AX7A200B board profile](board-profiles/AX7A200B/board_profile.yaml).
+
+### 用户明确要求四组数值与多方案优选时
 
 使用 [workflow-manager](workflow-manager/SKILL.md) 和 `scripts/line/run_workflow.py`。
 该入口要求全部原始输入的 G1/G2/G3/G4、六项两两比较，以及至少两个完成真实板测的不同候选。
@@ -24,7 +67,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 
 本目录是独立 S15-opt 修复副本。原技能、实验冻结输入和历史结果保持不变。
 
-## AX7A200B 上板流程
+### AX7A200B 上板流程
 
 用户授权部署时，在 AX7A200B 上运行完整原模型及权重，保留 Sigmoid 和 Softmax。用 `verify_board.py` 采集全部原始输入的串口响应，逐值与原 Python 输出比较 `abs(error)<=.001+.001*abs(ref)`。验收依据为下载的 bitstream、原始通信和逐值比较。
 
@@ -46,7 +89,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 模型结构选择先看 [跨前端效率路径](docs/efficiency-by-model-family.md)：Dense/Sigmoid、深层Dense/Softmax、QKeras、ONNX分支与Conv1D/2D分别诊断，不把某个模型的RF/位宽或修复套到其他模型。
 
 
-## Odatix 并行扫描候选
+### Odatix 并行扫描候选
 
 在部署契约和板卡已确认后，可先用 `scripts/line/scan_hls.py` 扫描一组显式候选。候选 JSON 是对象列表，每个对象提供 `id`、`reuse_factor` 和 `precision`。指定 `--jobs 2` 可同时运行两个候选，默认逐个运行。部署契约使用自包含模型包，权重和样本的路径以契约所在目录为起点。
 
@@ -60,7 +103,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 
 
 
-## 四级数值门禁回传
+### 四级数值门禁回传
 
 每个扫描候选返回独立的 `gates.json`，Odatix 记录该文件的哈希。扫描汇总的每个候选在 `gate_feedback` 下携带 `G1` 至 `G4`。CSim 数值拒绝的候选也保留回传。校验失败时报告 `feedback_error`，没有上板的候选显示 `G4 = NOT_RUN`。
 
@@ -70,7 +113,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 - G4 由独立真板审计更新。最终仍使用实际下载的 bitstream 和完整 UART 输出，直接按原模型逐值容差验收。G3 通过而 G4 超差时，报告建议先做定向 RTL 重放。
 
 
-## opt2 最短有效路径（优先于下文历史阶段清单）
+### opt2 最短有效路径（优先于下文历史阶段清单）
 
 - 目标是原模型完整数值上板通过；不以invoke数量或完整跑遍技能链作为效率成果。只读15技能不意味着应启动15套诊断。环境/板卡公开事实从本组输入读取，不重复安装、探查或重做已成立的同组准备。
 - 首先检查生成配置与原CPU输出。通过当前容差后不要为更接近零误差反复增加全局位宽、查表深度。失败时先定位输入/层/实际类型，调整最小相关角色；保持完整网络和权重。
@@ -79,7 +122,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 - 用log-analyzer的Python效率摘要读取已有记录；原始日志保留，prompt只提取决策所需片段。不能把RF算术估计、HLS周期、UART整批时间或缓存命中token当成物理性能/实际账单。
 - 完整板端数值已通过就停止部署，后续总结离线完成。只给简单一行TASK也应能找到本节；不需要用户提供精度/RF/历史实现或私有参考。
 
-## 一、阶段顺序（P1 → P5）
+### 一、阶段顺序（P1 → P5）
 
 | 阶段 | skill | 作用 | 产物 |
 | --- | --- | --- | --- |
@@ -98,7 +141,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 | P5 | `workflow-memory` | 记录成功/失败组合 | `workflow-memory/examples/*.json` |
 | P5 | `zynq-deploy` | Zynq 部署背景材料（本 Artix-7 路径不调用） | 无 |
 
-## 二、历史判定标准（兼容记录，不适用于本次用户验收）
+### 二、历史判定标准（兼容记录，不适用于本次用户验收）
 
 逐值判定：
 
@@ -111,7 +154,7 @@ S15-opt 内容身份快照：`scripts/line/identity.py --capture <request.json> 
 * 唯一实现：`scripts/line/contract.py`（判据）+ `scripts/line/evidence.py`（逐值比较与证据）。
 * **工具退出码不是数值结论**；`NOT_RUN` 永远不等于 `PASSED`。
 
-## 三、运行目录契约
+### 三、运行目录契约
 
 一次尝试 = 一个 run 目录，开头由 `scripts/line/bootstrap_run.py` 用契约物化，同一契约的开局逐字节相同：
 
@@ -133,7 +176,7 @@ runs/<model-id>/<run-id>/
 "开局相同"指的是**契约副本与模型/验证文件逐字节相同**（`starting-state.json` 里的哈希可核对）；
 `RUN.md` 与 `starting-state.json` 自身含本次运行的路径，因此按运行不同，这是记录而非输入。
 
-## 四、入口
+### 四、入口
 
 ```powershell
 # 1) 物化开局（同一契约 → 逐字节相同的起点）
@@ -152,7 +195,7 @@ PASS 移植到新模型。P1 的审计脚本与 P4 的
 `resource-estimator` / `timing-closure-debugger` / `log-analyzer` 仍按各自 SKILL.md 单独调用
 （本链的布线后资源与时序结论以 `vivado-manager` 的报告为准，分析类 skill 不改变门禁结论）。
 
-#### `board-host-io` 的几何真值源规则
+##### `board-host-io` 的几何真值源规则
 
 **每个几何量只有一个权威来源：生成端确定并记录，下游读取、核对，不得二次推导。**
 `model.input_shape` 是生成端用来检查样本布局的声明，不是主机元素数来源。
@@ -241,7 +284,7 @@ P3 的 `reuse-factor-resource-tuning` 同样是**单独调用**的咨询步骤�
 时钟、板卡档案、样本文件、资源上限），并按阶段检查证据里的结论；某阶段证据不是 `PASSED`、
 数值门未通过、或 impl/bitstream 的时序 `met != true`，就立即停下，不会用退出码顶替结论。
 
-### 转换解释器（按前端选择，不是按模型）
+#### 转换解释器（按前端选择，不是按模型）
 
 | `model.frontend` | 解释器 | 原因 |
 | --- | --- | --- |
@@ -253,14 +296,14 @@ P3 的 `reuse-factor-resource-tuning` 同样是**单独调用**的咨询步骤�
 例如 `model.format: keras_json_weights` 需要 JSON 图和一个关联权重文件。
 `bootstrap_run.py` 与 `run_line.py` 共用分流及默认解释器规则，契约副本保持原始字节。
 
-## 五、板卡档案
+### 五、板卡档案
 
 `board-profiles/<BOARD>/board_profile.yaml` 除器件/时钟源外，还声明 `board_pins`
 （时钟差分对与 IOSTANDARD、复位、状态 LED）及其出处。生成顶层与 XDC 的工具从这里取引脚，
 **不允许猜引脚**；命令行参数优先级高于档案。AX7A200B 的时钟 IOSTANDARD 覆盖（`DIFF_SSTL15`）
 带出处与 `requires_operator_confirmation` 标记，见 DEFECTS D-019。
 
-## 六、纪律
+### 六、纪律
 
 * skills 保持泛用：不得把某个模型的形状/层名/精度写进 skill。
 * 门禁不放宽：数值判据、资源门（布线后利用率 ≤ `constraints.resource_fraction_max`）、时序。
@@ -271,11 +314,11 @@ P3 的 `reuse-factor-resource-tuning` 同样是**单独调用**的咨询步骤�
 板卡身份是组合记录：`contract_sha256` 只标识 deployment.yaml；`board_profile_sha256` 标识它引用的板卡文件，
 `board_pins_profile_sha256` 标识实际引脚 profile。不可只用第一项认板卡；新 run 的开局、运行计划和阶段证据都保留这些字段。
 
-## Opt4 数值偏差定位
+### Opt4 数值偏差定位
 当原 Python 与 CSim 接近而 RTL/板端有明显偏差时，先复用现有日志和工程，比较首个计算层、池化边界及输出前张量，定位第一个不一致的边界，再修改对应实现。连续候选产生相同错误值时停止盲目扫描 RF、位宽或非线性表。RTL/CSim 均属定位手段，用户验收仍是完整原模型真实板端输出的原 Python 数值比较。
 Vitis/hls4ml 1.3.0 的生成工程自动加入按结构选择的显式池化兼容实现。仅 2x2/stride2、无填充、一个像素的全部通道占一个数据包的 MaxPooling2D 使用该路径，其他形状保留原实现。修改记录进入转换证据。
 采集样本数从 verification.samples 读取，未声明时沿用 256。必须与实际输入条数一致，不能重复输入凑样本数。
 
-## Odatix implementation batches
+### Odatix implementation batches
 
 When several candidates are needed, see [Odatix candidate batches](docs/odatix-candidate-batches.md). Candidate batching is optional. For a single implementation use the existing one-run build path unless the task is explicitly testing the Odatix path.

@@ -10,6 +10,9 @@ allowed-tools: Bash, Read, Grep
 
 # Zynq Deploy
 
+> Xilinx-only legacy guide.
+> For DE25-Nano or general FPGA deployment, start with [fpga-nn-deploy](../fpga-nn-deploy/SKILL.md) and follow [ORDER.md](../ORDER.md).
+
 ## ⚠️ Not used by this line, and it has no executable helpers
 
 `ORDER.md` states that this skill is **explicitly not run** on this line: nothing is

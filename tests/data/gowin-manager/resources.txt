@@ -1,0 +1,29 @@
+
+3. Resource Usage Summary
+
+  --------------------------------------------------------------------------------
+  Resources                   | Usage                               | Utilization
+  --------------------------------------------------------------------------------
+  Logic                       | 559/138240                          |  <1%
+    --LUT,ALU,ROM16           | 559(462 LUT, 97 ALU, 0 ROM16)       | -
+    --SSRAM(RAM16)            | 0                                   | -
+  Register                    | 747/139095                          |  <1%
+    --Logic Register as Latch | 0/138240                            |  0%
+    --Logic Register as FF    | 747/138240                          |  <1%
+    --I/O Register as Latch   | 0/855                               |  0%
+    --I/O Register as FF      | 0/855                               |  0%
+  CLS                         | 573/69120                           |  <1%
+  I/O Port                    | 4/297                               |  2%
+  I/O Buf                     | 4                                   | -
+    --Input Buf               | 3                                   | -
+    --Output Buf              | 1                                   | -
+    --Inout Buf               | 0                                   | -
+  BSRAM                       | 10/340                              | 3%
+    --SDPB                    | 2
+    --pROM                    | 6
+    --pROMX9                  | 2
+  DSP                         | 2/298                               | <1%
+    --MULT27X36               | 1
+  ================================================================================
+
+

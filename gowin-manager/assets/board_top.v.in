@@ -1,0 +1,72 @@
+module board_top(input wire sys_clk, input wire rst_n, input wire uart_rx, output wire uart_tx);
+    wire clk, locked;
+    PLL #(.FCLKIN("50"), .IDIV_SEL(1), .FBDIV_SEL(1), .MDIV_SEL(16),
+          .ODIV0_SEL(8), .CLKFB_SEL("INTERNAL"), .CLKOUT0_EN("TRUE")) pll (
+        .CLKIN(sys_clk), .CLKOUT0(clk), .LOCK(locked), .CLKFB(1'b0),
+        .RESET(1'b0), .PLLPWD(1'b0), .RESET_I(1'b0), .RESET_O(1'b0),
+        .PSSEL(3'b0), .PSDIR(1'b0), .PSPULSE(1'b0), .SSCPOL(1'b0), .SSCON(1'b0),
+        .SSCMDSEL(7'b0), .SSCMDSEL_FRAC(3'b0),
+        .ENCLK0(1'b1), .ENCLK1(1'b1), .ENCLK2(1'b1), .ENCLK3(1'b1),
+        .ENCLK4(1'b1), .ENCLK5(1'b1), .ENCLK6(1'b1),
+        .FBDSEL(6'b0), .IDSEL(6'b0), .MDSEL(7'b0), .MDSEL_FRAC(3'b0),
+        .ODSEL0(7'b0), .ODSEL0_FRAC(3'b0), .ODSEL1(7'b0), .ODSEL2(7'b0),
+        .ODSEL3(7'b0), .ODSEL4(7'b0), .ODSEL5(7'b0), .ODSEL6(7'b0),
+        .DT0(4'b0), .DT1(4'b0), .DT2(4'b0), .DT3(4'b0),
+        .ICPSEL(6'b0), .LPFRES(3'b0), .LPFCAP(2'b0));
+    wire reset_ok = rst_n & locked;
+    reg release_half;
+    reg [3:0] release_pipe;
+    always @(negedge clk or negedge reset_ok)
+        if (!reset_ok) release_half <= 0;
+        else release_half <= 1;
+    always @(posedge clk or negedge release_half)
+        if (!release_half) release_pipe <= 0;
+        else release_pipe <= {release_pipe[2:0], 1'b1};
+    wire ready_n = release_pipe[3];
+
+    wire [7:0] rx_data, tx_data;
+    wire rx_valid, tx_ready, tx_valid, start, done;
+    uart_rx #(.CLK_FRE(100), .BAUD_RATE(115200)) receiver (
+        .clk(clk), .rst_n(ready_n), .rx_pin(uart_rx), .rx_data(rx_data),
+        .rx_data_valid(rx_valid), .rx_data_ready(1'b1));
+    uart_tx #(.CLK_FRE(100), .BAUD_RATE(115200)) transmitter (
+        .clk(clk), .rst_n(ready_n), .tx_pin(uart_tx), .tx_data(tx_data),
+        .tx_data_valid(tx_valid), .tx_data_ready(tx_ready));
+    wire [7:0] frame_rx_data;
+    wire frame_rx_valid;
+    generate if ($pipeline_rx) begin : wide_frame_rx
+        reg [7:0] data_q /* synthesis syn_maxfan=8 */;
+        reg valid_q;
+        always @(posedge clk) begin
+            data_q <= rx_data;
+            valid_q <= ready_n && rx_valid;
+        end
+        assign frame_rx_data = data_q;
+        assign frame_rx_valid = valid_q;
+    end else begin : direct_rx
+        assign frame_rx_data = rx_data;
+        assign frame_rx_valid = rx_valid;
+    end endgenerate
+    wire [$in_words_bits-1:0] input_words;
+    wire [$out_words_bits-1:0] output_words;
+    $result_stream
+    $frame_capture
+    cnn_uart_transport #(.CLK_HZ(100000000), .PAYLOAD_BYTES($payload_bytes),
+        .RESPONSE_BYTES($response_bytes), .INPUT_BITS($in_words_bits),
+        .OUTPUT_BITS($out_words_bits)) transport (
+        .clk(clk), .rst_n(ready_n), .uart_rx_data(frame_rx_data), .uart_rx_valid(frame_rx_valid),
+        .uart_tx_data($transport_tx), .uart_tx_valid(tx_valid), .uart_tx_ready(tx_ready),
+        .input_words($capture_connection), .output_words(output_words), .start(start), .done(done));
+
+    wire [$in_bits-1:0] core_input;
+    wire [$out_bits-1:0] core_output;
+    wire core_valid, core_start, core_done, core_idle;
+    host_avld_adapter #(.INPUT_WORDS_BITS($in_words_bits), .CORE_INPUT_BITS($in_bits),
+        .OUTPUT_WORDS_BITS($out_words_bits), .CORE_OUTPUT_BITS($out_bits),
+        .STABLE_TRANSPORT_INPUT(1)) adapter (
+        .clk(clk), .rst_n(ready_n), .start(start), .done(done), .input_words(input_words),
+        .output_words(output_words), .core_input(core_input), .core_input_vld(core_valid),
+        .core_output(core_output), .ap_start(core_start), .ap_done(core_done), .ap_idle(core_idle));
+    $core $core_parameters core ($frame_ports.ap_clk(clk), .ap_rst(~ready_n), .ap_start(core_start), .ap_done(core_done),
+        .ap_idle(core_idle), .$sample(core_input), .$valid(core_valid), $results);
+endmodule

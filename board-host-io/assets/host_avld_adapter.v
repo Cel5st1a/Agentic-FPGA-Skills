@@ -33,7 +33,9 @@ module host_avld_adapter #(
     parameter integer INPUT_WORDS_BITS = 2048,
     parameter integer CORE_INPUT_BITS = 2048,
     parameter integer OUTPUT_WORDS_BITS = 128,
-    parameter integer CORE_OUTPUT_BITS = 128
+    parameter integer CORE_OUTPUT_BITS = 128,
+    // Enable only when the transport holds the request through completion.
+    parameter integer STABLE_TRANSPORT_INPUT = 0
 )(
     input wire clk,
     input wire rst_n,
@@ -45,7 +47,7 @@ module host_avld_adapter #(
     output reg done,
     output reg [OUTPUT_WORDS_BITS-1:0] output_words,
     // Stable packed word presented to the core for the whole transaction.
-    output reg [CORE_INPUT_BITS-1:0] core_input,
+    output wire [CORE_INPUT_BITS-1:0] core_input,
     output reg core_input_vld,
     output reg ap_start,
     input wire ap_done,
@@ -56,6 +58,12 @@ module host_avld_adapter #(
     reg [1:0] state;
     reg held;
     reg [CORE_INPUT_BITS-1:0] held_input;
+    reg [CORE_INPUT_BITS-1:0] captured_input;
+
+    // The single-frame UART transport cannot write another payload while waiting
+    // for done. Its existing request register can drive the core directly.
+    assign core_input = STABLE_TRANSPORT_INPUT ? input_words[CORE_INPUT_BITS-1:0]
+                                              : captured_input;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -64,7 +72,7 @@ module host_avld_adapter #(
             held_input <= {CORE_INPUT_BITS{1'b0}};
             done <= 1'b0;
             output_words <= {OUTPUT_WORDS_BITS{1'b0}};
-            core_input <= {CORE_INPUT_BITS{1'b0}};
+            captured_input <= {CORE_INPUT_BITS{1'b0}};
             core_input_vld <= 1'b0;
             ap_start <= 1'b0;
         end else begin
@@ -83,7 +91,7 @@ module host_avld_adapter #(
                 // and the host would receive a silently wrong answer, so the request is
                 // refused instead and the transport's own compute timeout fails it closed.
                 S_IDLE: if (start && ap_idle && !ap_done) begin
-                    core_input <= input_words[CORE_INPUT_BITS-1:0];
+                    captured_input <= input_words[CORE_INPUT_BITS-1:0];
                     core_input_vld <= 1'b1;
                     ap_start <= 1'b1;
                     state <= S_RUN;
@@ -101,7 +109,7 @@ module host_avld_adapter #(
                         if (start || held) begin
                             // Present the live register when the request is arriving now,
                             // otherwise the value held from the cycle it arrived on.
-                            core_input <= start ? input_words[CORE_INPUT_BITS-1:0] : held_input;
+                            captured_input <= start ? input_words[CORE_INPUT_BITS-1:0] : held_input;
                             core_input_vld <= 1'b1;
                             ap_start <= 1'b1;
                             held <= 1'b0;

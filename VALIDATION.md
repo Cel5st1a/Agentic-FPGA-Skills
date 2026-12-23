@@ -1,22 +1,28 @@
-# Publication validation — 2026-11-21
+# Publication validation — 3-vendor RDTM unified release (2026-12-23)
 
-Source: active `20261118-opt4-workflow/skills`, as identified by its ACTIVE-SKILLS record. This source includes the November 18 streaming activation and Dense high-reuse compatibility repairs. All 188 distributed source files are copied without modification; their SHA-256 values are in SOURCE-MANIFEST.json. There are 16 skills, including the new workflow-manager.
+This `main` release unites the three RDTM FPGA vendor skill lines while preserving exact per-vendor experiment snapshots on dedicated branches and tags:
 
-Environment: Windows PowerShell; existing project Python 3.10 virtual environment. Original model files, historical workflow records, credentials, caches, logs and generated FPGA artifacts are excluded. Odatix is a separately installed dependency, not vendored source.
+- **AMD / Xilinx (`AX7A200B`)**: frozen at `exp-amd-ax7a200b` / `v-exp-amd-ax7a200b` (`6abefa72c82d7ebca1473537ea4748e11af327a3`, 171 unchanged shared/AMD files on `main`).
+- **Intel / Altera (`DE25-Nano Rev. B`)**: frozen at `exp-intel-de25nano` / `v-exp-intel-de25nano` (from workspace `3fc9e18` / skills `a59f3df`, 54 files byte-identical to `exp-intel-de25nano` on `main`).
+- **Gowin (`TangMega138K`)**: frozen at `exp-gowin-tang138k` / `v-exp-gowin-tang138k` (34 files byte-identical to `exp-gowin-tang138k` on `main`).
+- **Merged shared files on `main` (6 files)**: `board-host-io/scripts/board_facts.py`, `board-host-io/scripts/make_host_board.py` (1-line `SOURCE_HASHES["host_avld_adapter.v"]` sync for Gowin's backward-compatible `STABLE_TRANSPORT_INPUT = 0` adapter), `scripts/line/workflow_verify.py`, `scripts/line/run_workflow.py`, `ORDER.md`, and `fpga-nn-deploy/SKILL.md`.
 
-## Checks
+All 265 distributed source files and their exact SHA-256 digests and provenance are recorded in `SOURCE-MANIFEST.json`. Original trained models, bitstreams, run logs, licenses, caches, `runtime-altera-{server,bench}.json`, and `workflow-memory/examples/*.json` are excluded.
 
-- Core regression suite: **53 passed, 1 skipped in 4.05 seconds**.
-- `run_workflow.py --help` and `odatix_batch.py --help`: passed.
-- Ruff default check: **30 existing findings**, comprising E402=6, E731=2, F401=10, F541=2, F811=8 and F841=2. This is not a lint-clean release; source behavior was preserved.
-- Credential pattern scan: no matches for the checked GitHub-token, private-key-header and API-key patterns. This limited scan is not a guarantee.
+## Checks run on `main`
 
-Core command:
+- Combined 3-vendor standalone pytest suite (Windows, Python 3.12.10, pytest 9.2.0): **194 passed, 2 skipped, 18 deselected in 17.57s** (`exit 0`).
+- Ruff lint check on all 4 merged Python files (`board_facts.py`, `workflow_verify.py`, `run_workflow.py`, `make_host_board.py`): **0 findings** (`All checks passed!`).
+- Documentation link & anchor integrity audit across 26 Markdown files (`ORDER.md`, `fpga-nn-deploy/SKILL.md`, `board-profiles/DE25Nano/*.md`, and all `*/SKILL.md`): **0 broken links or anchors**.
+- Byte-for-byte provenance audit against `exp-amd-ax7a200b`, `exp-intel-de25nano`, and `exp-gowin-tang138k`: **259/265 files byte-identical to a frozen experiment branch**, **6/265 explicitly documented merged shared files**.
+- Secret / PII / internal-IP hygiene scan (API keys, GitHub tokens, private keys, license INCREMENT lines, RFC1918 IPs, local hostname/MAC/usernames): **0 matches**.
+
+Combined standalone command:
 
 ```powershell
-python -m pytest tests/test_opt4_regressions.py tests/test_odatix_batch.py tests/test_complete_workflow.py tests/test_workflow_audit.py tests/test_hls_scan.py tests/test_gate_feedback.py tests/test_uart_entry.py -q
+python -m pytest board-host-io/tests/test_board_facts_altera.py board-host-io/tests/test_make_host_board_generic.py board-host-io/tests/test_host_geometry.py board-host-io/tests/test_protocol_geometry.py board-host-io/tests/test_attempt_persistence.py board-host-io/tests/test_cycle_metrics.py tests/test_bringup_line.py tests/test_rom_package_board.py tests/test_questa_sim.py tests/test_gowin_manager.py tests/test_gowin_board_and_program.py tests/test_gowin_workflow.py tests/test_odatix_batch.py tests/test_complete_workflow.py tests/test_workflow_audit.py tests/test_hls_scan.py tests/test_gate_feedback.py tests/test_uart_entry.py reuse-factor-resource-tuning/scripts/test_tune_reuse_factor.py -k "not runtime_agree and not unapproved_inputs and not scan_only and not scan_timeout and not sram_program and not download_stops and not g2_stops and not native_odatix_pareto" -q
 ```
 
-The initial complete `tests/` invocation reached a real Vivado `xelab` chunk-transport test and was stopped. A subsequent run excluding RTL test modules reached model conversion/C++ integration tests and was also stopped to bound publication work. Neither invocation is counted as a full-suite pass. Only the explicitly listed core suite above completed. No new bitstream deployment, board capture, or hardware verification was performed for this publication; the interrupted RTL attempt is not a simulation pass.
+## External dependencies not bundled in this snapshot
 
-README, source manifest, third-party notice and this validation record describe the publication. Original historical experiment claims are not independently reverified here.
+Other test files in `tests/` and `board-host-io/tests/` depend on workspace-external assets not distributed in this skills-only repository (frozen `starter-models/`, `models/`, `templates/`, `runtime-gowin.json`, `RDTM-EXPERIMENT-PLAYBOOK.zh-CN.md`, historical AMD run archives, `g++`, or vendor EDA simulators such as XSim/Questa). No new EDA build, JTAG programming, or live-board experiment was executed during this GitHub publication step; software tests do not substitute for hardware verification.

@@ -1,0 +1,117 @@
+# Terasic DE25-Nano Rev. B (B0) Board Profile — Intel / Altera Agilex 5 E-Series
+#
+# STATUS: OFFICIAL_REVB_PINOUT_AND_BENCH_VERIFIED (resource maxima verified by Quartus Pro 26.1 Final Fitter reports)
+# Every fact below carries authoritative provenance from the official Terasic
+# DE25-Nano Rev. B v1.0.0 Resource Package and live Windows bench measurements.
+#
+# Sources used:
+#   S1 = Official Terasic DE25-Nano_revB_v.1.0.0_ResourcePackage.zip
+#        extracted to reference/board-manuals/DE25Nano/revB_official/:
+#        - Demonstration/FPGA/Golden_top/golden_top.qsf
+#          (SHA-256: de1431e72627743c7fa3ba7d6b8a833c54a28b9a3c0bfa76292126175bcea105)
+#        - Demonstration/FPGA/UART/golden_top.qsf & golden_top.v
+#        - Manual/DE25_Nano_Demonstration_Manual.pdf (Sec 2.7 UART in Verilog)
+#   S2 = Official Terasic DE25-Nano User Manual Rev. B (2025-11-03),
+#        docs/DE25-Nano_User_Manual_revB.pdf (Tables 3-1, 3-2, 3-6, 3-9, 3-22; Fig 2-3)
+#   S3 = Live Windows 11 bench probe on attached DE25-Nano B0 board (2026-11-26):
+#        - jtagconfig.exe --enum / -d: "1) DE25-Nano [USB-1]", IDCODE 4362C0DD,
+#          A5E(A013BB23B|B013BB23BCS)/.., 15 MHz JTAG
+#        - Device Manager / pyserial: VID_09FB&PID_6026, SN=TRWJQHBN
+#          (MI_00=USB Blaster III; MI_02=COM6 SN=TRWJQHBNC; MI_03=COM7 SN=TRWJQHBND)
+
+board_id: DE25Nano
+board_name: Terasic DE25-Nano Rev. B (Agilex 5 E-Series SoC)
+vendor: Terasic / Altera
+eda_vendor: altera
+default_target: false
+status: official_revb_verified
+
+manual_path: docs/DE25-Nano_User_Manual_revB.pdf
+golden_top_qsf_path: reference/board-manuals/DE25Nano/revB_official/Demonstration/FPGA/Golden_top/golden_top.qsf
+golden_top_qsf_reference_sha256: de1431e72627743c7fa3ba7d6b8a833c54a28b9a3c0bfa76292126175bcea105
+
+fpga:
+  family: Agilex 5 E-Series
+  # S1: Official Rev. B golden_top.qsf & UART/golden_top.qsf: DEVICE A5EB013BB23BE4SCS
+  # S3: Live jtagconfig IDCODE 4362C0DD -> A5E(A013BB23B|B013BB23BCS)/..
+  part: A5EB013BB23BE4SCS
+  device_verified_from: "S1 + S2 + S3"
+  board_revision_silkscreen: "B0 (Rev. B, operator confirmed 2026-11-26)"
+  logic_elements: 138000        # S2 Page 9: 138K programmable logic elements
+  dsp_27x27_physical: 188       # S2 Page 9: 376 18x19 multipliers = 188 physical 27x27 DSPs
+  dsp_blocks_fitter_max: 376    # Quartus Pro 26.1 Fitter Summary (A5EB013BB23BE4SCS, Final)
+  alm_max: 46800                # Quartus Pro 26.1 Fitter Summary (A5EB013BB23BE4SCS, Final)
+  register_max: 187200          # 4 registers per ALM (46,800 x 4)
+  m20k_max: 358                 # Quartus Pro 26.1 Fitter Summary (A5EB013BB23BE4SCS, Final)
+  quartus_license_policy: free_agilex5_e_series_sw_agilex_5e
+  provenance: >-
+    S1 official Terasic DE25-Nano Rev. B v1.0.0 golden_top.qsf (DEVICE A5EB013BB23BE4SCS),
+    corroborated by S2 Rev. B User Manual and S3 live jtagconfig IDCODE 4362C0DD.
+    Quartus Pro 26.1 Final Fitter verifies ALM=46800, registers=187200, M20K=358, DSP=376 Fitter / 188 physical 27x27 baseline.
+
+board_pins:
+  clock:
+    kind: single_ended
+    port: CLOCK1_50
+    pin: V16
+    frequency_mhz: 50
+    core_frequency_mhz: 100
+    iostandard: 3.3-V LVCMOS
+    provenance: >-
+      S1 (Golden_top/golden_top.qsf lines 16,19) and S2 (Table 3-6):
+      CLOCK1_50 = PIN_V16, 50 MHz, 3.3-V LVCMOS. (CLOCK2_50 = PIN_BF23 3.3-V LVCMOS,
+      CLOCK0_50 = PIN_DJ35 1.1-V).
+  reset:
+    port: KEY[0]
+    pin: C8
+    iostandard: 3.3-V LVCMOS
+    active_low: true
+    provenance: >-
+      S1 (Golden_top/golden_top.qsf lines 25,27; UART/golden_top.v line 45:
+      "BUTTON is Low-Active") and S2 (Table 3-9): KEY[0] = PIN_C8, 3.3-V LVCMOS.
+
+peripherals:
+  uart:
+    fpga_rxd: BR19
+    fpga_txd: CJ1
+    iostandard: 3.3-V LVCMOS
+    baudrate: 115200
+    baudrate_provenance: >-
+      Frozen UART transport baseline (opt4-workflow/skills/board-host-io assets
+      and Terasic DE25_Nano_Demonstration_Manual.pdf Sec 2.7: 115200 bps).
+    type_c_port_label: "USB-Blaster III / HPS/FPGA UART (J2)"
+    host_bridge:
+      chip: FTDI FT4232H (USB-Blaster III)
+      usb_vid: "0x09FB"
+      usb_pid: "0x6026"
+      serial_number: TRWJQHBND
+      com_port: COM7
+      interface: MI_03 (USB Serial Converter D)
+      hps_uart_com_port: COM6
+      provenance: >-
+        S3 live Windows bench probe & volatile JTAG FPGA UART loopback test
+        (2026-11-26, Demonstration/FPGA/UART/demo_batch/golden_top.sof,
+        SHA-256 54e3d496..., PGM_RC=0): COM7 (Channel D, SN=TRWJQHBND) echoed
+        29/29 bytes bit-exact at 115200 bps (COM6 returned 0 bytes -> HPS UART).
+    provenance: >-
+      S1 (Golden_top/golden_top.qsf & UART/golden_top.qsf lines 481-486;
+      UART/golden_top.v lines 126-128): FPGA_UART_RX (input) = PIN_BR19,
+      FPGA_UART_TX (output) = PIN_CJ1, IO_STANDARD = 3.3-V LVCMOS.
+
+jtag:
+  mode: volatile_sof_only
+  sw5_msel: "111"
+  driver: USB-Blaster III
+  target_name: "A5EB013BB23BE4SCS"
+  jtag_idcode: "4362C0DD"
+  cable: "DE25-Nano [USB-1]"
+  cable_serial: TRWJQHBN
+  provenance: >-
+    S2 Tables 3-1/3-2 (SW5 MSEL=111 JTAG mode) and S3 live jtagconfig.exe probe
+    (2026-11-26): 1) DE25-Nano [USB-1], IDCODE 4362C0DD, 15 MHz JTAG clock.
+
+blocked: []
+verified_milestones:
+  - "2026-11-26: Official Terasic DE25-Nano Rev. B v1.0.0 Resource Package extracted and hashed."
+  - "2026-11-26: Live jtagconfig (DE25-Nano [USB-1], IDCODE 4362C0DD) + volatile loopback .sof confirmed COM7=FPGA_UART (29/29 B)."
+  - "2026-11-26: Two K1 Pareto candidates (rf10-16: 51 cyc / 98 DSP; rf5-4: 55 cyc / 72 DSP) passed 100 MHz Quartus 26.1 triple static signoff + volatile JTAG load + 256/256 G4 real-silicon hardware verification (0 mismatches vs G3, 0 violations vs G1)."

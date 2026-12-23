@@ -68,6 +68,25 @@ def test_normal_completion_drains_detached_descendants(tmp_path, worker_script):
     assert scope_drained(proof["job_name"], tmp_path / PROCESS_PROOF)
 
 
+def test_timeout_drains_job_and_releases_gowin_lock(tmp_path, worker_script, monkeypatch):
+    import gowin_lock
+    from process_scope import PROCESS_PROOF, ProcessDeadlineExceeded, run_owned, scope_drained
+
+    lock = tmp_path / ".eda-gowin.lock"
+    monkeypatch.setattr(gowin_lock, "LOCK_PATH", lock)
+    with pytest.raises(ProcessDeadlineExceeded), gowin_lock.exclusive():
+        with (tmp_path / "console.log").open("wb") as console:
+            run_owned([sys.executable, worker_script, "wait"], cwd=tmp_path, console=console, timeout=2)
+
+    proof_path = tmp_path / PROCESS_PROOF
+    proof = json.loads(proof_path.read_text())
+    assert (tmp_path / "active.json").is_file()
+    assert proof["interrupted"] == "ProcessDeadlineExceeded"
+    assert proof["terminated_descendants"]
+    assert scope_drained(proof["job_name"], proof_path)
+    assert not lock.exists()
+
+
 def test_killed_owner_blocks_restart_until_its_job_is_drained(tmp_path, worker_script, monkeypatch):
     import run_line
     from process_scope import PROCESS_PROOF, process_identity, scope_drained

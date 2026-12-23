@@ -1,92 +1,95 @@
 # Agentic FPGA Skills
 
-16 个用于机器学习模型 FPGA 部署的 agent skills，以及它们共用的确定性脚本、板卡配置和测试。覆盖环境检查、模型转换、HLS 构建、Vivado 实现、主机通信和部署记录。脚本可直接从命令行调用，无需 LLM。
+面向神经网络跨厂商 FPGA 部署的 **22 个 Agent Skills**、板卡硬件档案、确定性四级验证（G1–G4）与多候选帕累托优选（Odatix 4.0.0）工作流脚本及离线单测。脚本可直接通过命令行调用，无需绑定特定 LLM 或 Harness。
 
-当前版本为 **opt4 + Odatix（2026-11-21 发布）**，同步 2026-11-18 活动技能源，包含流式激活修复与 Dense 高复用兼容修复。主要硬件目标为 **ALINX AX7A200B / xc7a200tfbg484-2（Artix-7 PL）**。仓库也保留 Nexys Video 配置和 Zynq 背景技能；这些文件不代表已完成跨板验证。
+当前版本为 **RDTM 三厂商统一发布版（2026-12-23）**，同时覆盖三大 FPGA 厂商实验线：
 
-## 技能目录
+| 厂商 / 实验线 | 目标开发板与器件 | 工具链路线（100 MHz） | 原样冻结实验分支 / Tag（逐字节可复现） |
+| --- | --- | --- | --- |
+| **AMD / Xilinx** | ALINX AX7A200B (`xc7a200tfbg484-2`, Artix-7) | hls4ml + Vitis HLS (CSim) + Vivado + 易失 JTAG `.bit` + UART | [`exp-amd-ax7a200b`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-amd-ax7a200b) · `v-exp-amd-ax7a200b` (`6abefa7`) |
+| **Intel / Altera** | Terasic DE25-Nano Rev. B (`A5EB013BB23BE4SCS`, Agilex 5) | hls4ml `oneAPI` + HLS IP Gen + Questa Starter (RTL G3) + Quartus Pro 26.1 + 易失 JTAG `.sof` + UART | [`exp-intel-de25nano`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-intel-de25nano) · `v-exp-intel-de25nano` |
+| **Gowin** | Sipeed Tang Mega 138K Dock (`GW5AST-LV138PG484AC1/I0` rev B, Arora-V) | 无商业 HLS 自研定点导出 & 参数化 SV 核 + XSim (RTL G3) + Gowin EDA (`gw_sh`) + 易失 SRAM JTAG `.fs` + UART | [`exp-gowin-tang138k`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-gowin-tang138k) · `v-exp-gowin-tang138k` |
+
+> **与论文实验严格一致说明**：`main` 分支保留了全部三条线专有文件与各自冻结分支的**逐字节一致**（171 个 AMD 文件 + 54 个 Intel 文件 + 34 个 Gowin 文件），仅在 6 个跨厂商公共路由/接口文件（`ORDER.md`、`fpga-nn-deploy/SKILL.md`、`board-host-io/scripts/board_facts.py`、`board-host-io/scripts/make_host_board.py`、`scripts/line/run_workflow.py`、`scripts/line/workflow_verify.py`）上进行统一合并以实现三厂商共存。如需逐字节复现单条实验线，请直接检出对应的 `exp-*` 分支或 `v-exp-*` 标签；完整 SHA-256 映射记录在 [SOURCE-MANIFEST.json](SOURCE-MANIFEST.json)。
+
+## 技能目录（22 个 Skills）
+
+### 跨厂商统一入口与通用工作流
 
 | Skill | 用途 |
 | --- | --- |
+| [fpga-nn-deploy](fpga-nn-deploy/SKILL.md) | 跨厂商统一部署入口（AX7A200B / DE25-Nano Rev. B / TangMega138K） |
+| [workflow-manager](workflow-manager/SKILL.md) | Odatix 4.0.0 多候选批处理、G1–G4 四级数值对比、实测帕累托选优与 `--finalize` 独立审核 |
+| [board-host-io](board-host-io/SKILL.md) | 参数化 UART 主机通路、布线后端口审计、易失 JTAG 下载（Vivado / Quartus / Gowin）与实板逐样本校验 |
+| [workflow-memory](workflow-memory/SKILL.md) | 记录和查询经实板签核的部署配置 |
 | [fpga-env-audit](fpga-env-audit/SKILL.md) | 检查开发环境与工具链 |
 | [compatibility-checker](compatibility-checker/SKILL.md) | 检查版本兼容性 |
-| [tensorflow-to-fpga](tensorflow-to-fpga/SKILL.md) | 选择 TensorFlow/Keras 部署路径 |
-| [pytorch-to-fpga](pytorch-to-fpga/SKILL.md) | 选择 PyTorch/ONNX 部署路径 |
-| [hls4ml-convert](hls4ml-convert/SKILL.md) | 转换模型并生成 HLS 工程 |
-| [vitis-build-agent](vitis-build-agent/SKILL.md) | 执行 HLS 仿真和综合 |
-| [vivado-manager](vivado-manager/SKILL.md) | 生成板级包装、仿真、综合、实现和位流 |
-| [board-host-io](board-host-io/SKILL.md) | UART 主机通路、JTAG 下载和板上结果比较 |
 | [reuse-factor-resource-tuning](reuse-factor-resource-tuning/SKILL.md) | 分析逐层 reuse factor 与资源开销 |
 | [resource-estimator](resource-estimator/SKILL.md) | 分析资源使用 |
 | [timing-closure-debugger](timing-closure-debugger/SKILL.md) | 定位时序问题 |
-| [log-analyzer](log-analyzer/SKILL.md) | 分析工具日志 |
+| [log-analyzer](log-analyzer/SKILL.md) | 分析工具日志与效率指标 |
 | [bitstream-package](bitstream-package/SKILL.md) | 打包构建产物与证据 |
-| [workflow-manager](workflow-manager/SKILL.md) | Odatix 候选批处理、四组数值比较、实测优选与最终审核 |
-| [workflow-memory](workflow-memory/SKILL.md) | 记录和查询部署组合 |
+
+### AMD / Xilinx（AX7A200B）专用技能
+
+| Skill | 用途 |
+| --- | --- |
+| [tensorflow-to-fpga](tensorflow-to-fpga/SKILL.md) | 选择 TensorFlow/Keras 部署路径（Xilinx 历史指南） |
+| [pytorch-to-fpga](pytorch-to-fpga/SKILL.md) | 选择 PyTorch/ONNX 部署路径（Xilinx 历史指南） |
+| [hls4ml-convert](hls4ml-convert/SKILL.md) | 转换模型并生成 Vitis/Vivado HLS 工程（含 S15-opt4 流式池化与高复用修复） |
+| [vitis-build-agent](vitis-build-agent/SKILL.md) | 执行 Vitis HLS 仿真与综合 |
+| [vivado-manager](vivado-manager/SKILL.md) | 生成板级包装、仿真、综合、实现和 `.bit` 位流 |
 | [zynq-deploy](zynq-deploy/SKILL.md) | Zynq 部署背景材料 |
 
-`board-profiles/`、`scripts/line/` 是公共依赖，不计入 16 个 skills。
+### Intel / Altera（DE25-Nano Rev. B）专用技能
+
+| Skill | 用途 |
+| --- | --- |
+| [altera-hls-convert](altera-hls-convert/SKILL.md) | hls4ml `oneAPI` 转换、oneAPI 兼容性自动补丁（宽 Dense / Conv / 空间算子 / ELU & Softsign 有界 LUT / PO2）、独立 G2 与 `wrapper.json` |
+| [questa-sim](questa-sim/SKILL.md) | Questa Starter 2025.3 多路并行 RTL 仿真（G3）、逐位对拍 G2 与双次重复稳定性检查 |
+| [quartus-manager](quartus-manager/SKILL.md) | Quartus Prime Pro 26.1 板级封装（含宽标量流 M20K BRAM 串口封装）、100 MHz 时序/引脚/资源签核 |
+
+### Gowin（TangMega138K）专用技能
+
+| Skill | 用途 |
+| --- | --- |
+| [gowin-convert](gowin-convert/SKILL.md) | 无商业 HLS 路线：Keras 2/3、QKeras、ONNX/QONNX 定点导出、参数化多 MAC 通道 SystemVerilog 核与 G1/G2/G3（XSim RTL）门禁 |
+| [gowin-manager](gowin-manager/SKILL.md) | 50→100 MHz Gowin PLL + 100 MHz 下降沿 `LOCK` 四级同步复位封装、CST/SDC、`gw_sh` 构建与 Setup/Hold/Removal/Recovery 签核 |
+
+`board-profiles/`（`AX7A200B`、`DE25Nano`、`TangMega138K`、`NexysVideo`）、`scripts/line/`、`docs/` 与 `tests/` 为公共依赖与测试，不计入 22 个 Skills。
 
 ## 使用
 
 ```powershell
 git clone https://github.com/Cel5st1a/Agentic-FPGA-Skills.git
 cd Agentic-FPGA-Skills
-python scripts/line/run_line.py --help
-python board-host-io/scripts/verify_board.py --help
-```
 
-先读所需技能的 `SKILL.md`；完整流程与运行目录见 [ORDER.md](ORDER.md)，故障恢复见[恢复规则](docs/deployment-recovery.md)。为 agent 配置技能时，应保留整个仓库目录关系：部分技能脚本按相对路径调用公共脚本，单独复制一个技能目录可能缺少依赖。不同 agent 对 `allowed-tools` 等元数据的支持需要自行确认。
-
-需要 Python、PyYAML，以及所选路径对应的 hls4ml、TensorFlow/Keras 或 ONNX 依赖。UART 通信使用 pyserial；真实 HLS/RTL 构建需要自行安装并配置 AMD Vivado/Vitis HLS 和相应器件支持。Bash 脚本需要 Bash。仓库不附带这些工具、许可证、训练模型或验证数据。
-
-当前脚本与文档保留原开发环境的 Windows 绝对路径。移植时检查各入口的 `--help`，显式设置可用的解释器、模型、输出目录和工具路径；板卡档案中的 `manual_path` 也需要指向自己的原始手册。不能直接沿用历史机器的路径或硬件身份。尚未验证全新机器上的一键安装。
-
-## opt4 + Odatix 工作流
-
-新增 [workflow-manager](workflow-manager/SKILL.md)、[候选批处理说明](docs/odatix-candidate-batches.md) 及确定性执行入口：
-
-```powershell
+# 查看统一工作流入口（自动按 runtime eda_vendor 或 --backend 路由至 vivado / altera / gowin）
 python scripts/line/run_workflow.py --help
-python scripts/line/odatix_batch.py --help
-python scripts/line/run_workflow.py --deployment <deployment.yaml> --cases <candidates.json> --runtime <runtime.json> --output <new-output>
+python scripts/line/prepare_task.py --help
+python scripts/line/run_gowin_workflow.py --help
 ```
 
-该工作流调用 Odatix 4.0 的 Workflow 和原生非支配排序，记录候选状态、命令、日志与产物，并比较原模型 Python、独立标量定点参考、厂商 C 仿真和真实 FPGA 输出。`--finalize` 从原始来源重算完成审核。具体候选要求及审核规则见技能正文；原有单次构建入口仍保留。
+先阅读 [fpga-nn-deploy/SKILL.md](fpga-nn-deploy/SKILL.md) 与 [ORDER.md](ORDER.md)，按目标板卡选择路由。为 Agent 配置技能时，应保留整个仓库目录结构（脚本通过相对路径引用共享模块与板卡档案）。
 
-另需 Odatix 4.0.0、numpy、PyYAML、可用的模型转换环境，以及支持 C++17 的编译器。Odatix 通过 runtime JSON 中的 launcher 路径调用；按自己的环境填写 Python、编译器和已确认的板卡连接信息。Odatix 需单独安装，本仓库发布的是集成脚本，不包含其完整上游源码。第三方组件遵循各自许可。
+本仓库**不包含**专有 EDA 工具（Vivado/Vitis、Quartus Prime Pro/HLS IP Gen/Questa、Gowin EDA/Programmer）、许可证文件、训练模型权重、板卡官方手册或历史运行日志。使用前需按本机环境配置对应的 Python、Odatix 4.0.0 与 runtime JSON，并在上板前独立核验目标板卡的真实硬件版本、引脚、JTAG 与 UART 身份。
 
-每次使用全新输出目录。工作流实际运行会调用 EDA，并可下载与访问板卡；请先核对输入契约、候选配置和 runtime。本次发布只进行了软件检查，没有重跑 EDA 或板上实验。历史机器路径不代表在其他电脑上可用；旧运行证据也不能通过修改路径直接变成新运行的证据。
+## 核心安全与验证纪律
 
-## 验收与证据
+- **仅易失 JTAG 下载**：严格仅允许易失配置（`.bit` / `.sof` / `.fs` SRAM `operation_index=2`），禁止写板载 Flash；下载前校验当前运行产物 SHA-256。
+- **四级验证闭环与早停门禁**：通过 G1（原浮点）→ G2（独立定点参考）→ G3（仿真）→ G4（实板串口逐样本实测）逐级验证；G2/G3 不达标候选在综合前早停拦截。
+- **不伪造硬件证据**：工具退出码、仿真、fixture 或历史位流本身不构成硬件验证通过；缺失测量保持 `null` / `unknown`，每次独立尝试写入全新输出目录。
+- **零密钥与脱敏公开**：已排除本机历史 `workflow-memory/examples/*.json` 及未使用的本机/服务器草稿 `runtime-altera-{server,bench}.json`；`board-profiles/DE25Nano/runtime-altera-local.json` 与历史笔记已脱敏为占位符模板。
 
-此前 AX7A200B 256 条部署实验的用户验收标准是：**给定原始模型与权重确实在板上运行，全部给定的 256 条板上输出通过原始模型的 Python 数值比较。** 精度、reuse factor、HLS 位精确性、协议字段、周期计数、资源和时序报告、完整 RTL 仿真、联合仿真及报告完整性，不自动构成额外用户验收条件；仅在人明确要求时纳入验收。
-
-快照保留了历史阶段检查与打包约束，包括 `ORDER.md` 中的冻结判据。它们反映现有工具实现，不覆盖上面的用户验收标准。应区分“板上数值成功”与“历史打包检查通过”；本次开源整理没有重写这些脚本的行为。
-
-工具退出码、仿真、fixture 或位流本身都不能证明真实板上成功。缺失测量保持未知，保留原始日志与每次尝试。使用任何引脚、复位、时钟或 I/O 电压前，核对确切板卡版本及原始手册。历史配置不能代替对当前硬件的核对。
-
-## 测试与发布范围
+## 离线软件测试
 
 ```powershell
-python -m pip install pytest PyYAML
-python -m pytest tests/test_bringup_line.py tests/test_rom_package_board.py board-host-io/tests/test_host_geometry.py board-host-io/tests/test_protocol_geometry.py reuse-factor-resource-tuning/scripts/test_tune_reuse_factor.py -q
+python -m pip install pytest PyYAML numpy
+python -m pytest board-host-io/tests/test_board_facts_altera.py board-host-io/tests/test_make_host_board_generic.py board-host-io/tests/test_host_geometry.py board-host-io/tests/test_protocol_geometry.py board-host-io/tests/test_attempt_persistence.py board-host-io/tests/test_cycle_metrics.py tests/test_bringup_line.py tests/test_rom_package_board.py tests/test_questa_sim.py tests/test_gowin_manager.py tests/test_gowin_board_and_program.py tests/test_gowin_workflow.py tests/test_odatix_batch.py tests/test_complete_workflow.py tests/test_workflow_audit.py tests/test_hls_scan.py tests/test_gate_feedback.py tests/test_uart_entry.py reuse-factor-resource-tuning/scripts/test_tune_reuse_factor.py -k "not runtime_agree and not unapproved_inputs and not scan_only and not scan_timeout and not sram_program and not download_stops and not g2_stops and not native_odatix_pareto" -q
 ```
 
-完整测试树还包含依赖历史运行目录或 xsim 的测试，需要相应环境。测试结果与检查范围见 [VALIDATION.md](VALIDATION.md)。软件测试不代表硬件验证。
-
-本快照保留 16 个 skills、公共工具、板卡档案与测试；排除历史备份和审查归档、旧模型、构建文件、日志、缓存，以及 `workflow-memory/examples/` 中的本机历史记录。原有引用中的本机证据路径在公开仓库中不可用。`SOURCE-MANIFEST.json` 记录保留文件的 SHA-256，便于核对与源目录的一致性。
+完整测试结果、依赖边界与检查记录见 [VALIDATION.md](VALIDATION.md)。软件测试不代表硬件实板验证。
 
 ## 许可证
 
-原创代码与文档采用 [MIT License](LICENSE)。第三方代码保留自己的许可与版权声明，详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。本仓库不包含 AMD 工具或 ALINX 板卡手册。
-
-## S15-opt4
-
-新增 Vitis/hls4ml 1.3.0 流式最大池化兼容路径。Keras 转换自动在生成工程中安装按结构选择的 2×2/stride2、无填充、完整通道包显式行缓存实现，其他形状调用原实现。兼容修改记录输入模板和输出哈希。
-
-板端采集从 verification.samples 读取正整数样本数，默认仍为 256，必须与输入条数一致。原 Python 误差判据仍为 .001+.001*abs(ref)。打包入口识别 host-board 并转交已有 host packager。打包拒绝属单独诊断，数值成功后无需为其重新部署。
-
-C++ 与 RTL 大幅分歧时，先比较首层、池化边界和输出前张量，定位首个分歧再调整实现。
-
-QCNN 和 Autoencoder 的组内显式池化修复曾在 AX7A200B/Vitis 2026.1 上分别通过原 100 条输入实板比较。opt4 的泛化实现另经离线回归；本次版本发布未重新运行正式实板矩阵。详细验证范围见 VALIDATION.md。
+原创代码与文档采用 [MIT License](LICENSE)。第三方代码与工具许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

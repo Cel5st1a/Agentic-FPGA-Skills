@@ -54,7 +54,7 @@ SOURCE_HASHES = {
     "uart_rx.v": "24a87c2a4ec0f6436ffb47311c52ca36f99cbc26fc566cdb34fcaf078b38a04d",
     "uart_tx.v": "db5ac3472372394876162791d99e96b5653ec10171cecdc0b0f8daf026390e03",
     "host_stream_adapter.v": "45d357306e90c6f3d9c6ef1feaf43a366f1c972d88c3271d14aa52023d0b3d55",
-    "host_avld_adapter.v": "a72944d5e7296f04ee532519af102fd7cdb126a0293f4b1a2e34bb868966e5a2",
+    "host_avld_adapter.v": "38d19d7f2209b8747e4b07ee550354d5208305598c0a124fe9e3ab4488e320b3",
 }
 ADAPTER_FOR_MODE = {"parallel": "host_avld_adapter.v", "stream": "host_stream_adapter.v"}
 

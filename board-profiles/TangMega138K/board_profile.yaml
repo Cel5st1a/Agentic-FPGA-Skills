@@ -1,0 +1,126 @@
+board_id: TangMega138K
+board_name: Sipeed Tang Mega 138K Dock (NEO Dock 31004 / 31005)
+vendor: Sipeed / Gowin
+eda_vendor: gowin
+default_target: false
+manual_path: reference/board-manuals/Tang_Mega_NEO_Dock-138K_31004_Schematics.pdf
+dock_revisions:
+- '31004'
+- '31005'
+provenance: Operator confirmation, Work Order 1 (2026-12-03). runs/phase0-audit/audit-summary.json records
+  source hashes and 1-based physical PDF page numbers.
+sources:
+  audit:
+    path: runs/phase0-audit/audit-summary.json
+    sha256: 38c52506366889eeb6162ee342210c65c8fb67d251076ffc2a1ab9f77b6631a8
+  cst:
+    path: reference/board-manuals/tang_mega_138K_pins.cst
+    sha256: ab24e1876c36b01721e31d8dcf3a2838b873b0f1903d8aeeeccaeec6b82efa9d
+  dock:
+    '31004':
+      path: reference/board-manuals/Tang_Mega_NEO_Dock-138K_31004_Schematics.pdf
+      sha256: 6d563deaec5784c2ae30326dfc72ce0c792958b32f4929038b8f54fa83cb8b60
+    '31005':
+      path: reference/board-manuals/Tang_Mega_NEO_Dock-138K_31005_Schematics.pdf
+      sha256: ade025e2c30b23d9fa820346cabd5ee3f90e6b9bfbc083d48bc691e1d3977d1e
+  som:
+    '30351':
+      path: reference/board-manuals/tang_mega_138k_30351_Schematics.pdf
+      sha256: bcbc2934525682f57da5f1da47c86c404a74724748a7033b4a31a6c5e3ef15ac
+    '30353':
+      path: reference/board-manuals/tang_mega_138k_30353_Schematics..pdf
+      sha256: 214d9ccf71d6ee78ab54c22c437f3d61eac5c11c0b7832609a378a4a5db48065
+    '30354':
+      path: reference/board-manuals/tang_mega_138k_30354_Schematics..pdf
+      sha256: 326c45a7ae05e990d5f885fba6ec9b589d966941aa3c00f7d43122d99c068af7
+  ppt:
+    path: reference/K1 在 Tang Mega 138K 上的 100 MHz 部署与同频对照.pptx
+    sha256: 9bc7883bbc35db46995d9ccdbe333efd26dc84d346c45105d219ec0570a12955
+  synthesis_report:
+    path: .phase0/gowin-license-smoke-20261130-163646/impl/gwsynthesis/project_syn.rpt.html
+    sha256: fdeeb8213c670c0d3b216e127d9fddf8b1d50a1e7ed3d7503cba65a468f26098
+fpga:
+  family: Arora-V
+  part: GW5AST-LV138PG484AC1/I0
+  package: PG484A
+  device_version: B
+  lut4_max: 138240
+  ff_max: 139095
+  bsram_max: 340
+  dsp_18x18_equiv: 298
+  vendor_reg: 138240
+  provenance: Exact fitted part and version confirmed by the operator in Work Order 1. reference/board-manuals/tang_mega_138k_30351_Schematics.pdf,
+    reference/board-manuals/tang_mega_138k_30353_Schematics..pdf, reference/board-manuals/tang_mega_138k_30354_Schematics..pdf,
+    physical p. 7, identify GW5AST-138K-PG484A. https://www.gowinsemi.com/en/product/arora-v-fpga/ GW5AST Series
+    Table lists LUT4=138240, REG=138240, BSRAM=340 and DSP18x18=298. .phase0/gowin-license-smoke-20261130-163646/impl/gwsynthesis/project_syn.rpt.html
+    reports Register and Register as FF=139095 for the same part and version B. TASK.zh-CN.md uses 100% device
+    capacity. Cross-check the FF denominator against the target PnR report.
+board_pins:
+  clock:
+    kind: single_ended
+    pin: V22
+    frequency_mhz: 50
+    core_frequency_mhz: 100
+    core_clock_source: pll
+    iostandard: LVCMOS33
+    bank: 4
+    vccio: 3.3
+    pull_mode: NONE
+    provenance: reference/board-manuals/tang_mega_138k_30351_Schematics.pdf, reference/board-manuals/tang_mega_138k_30353_Schematics..pdf,
+      reference/board-manuals/tang_mega_138k_30354_Schematics..pdf, physical p. 1 (VCCIO4 3V3), p. 5 (Y1100
+      50 MHz via R973 to BANK4_V22_EMCCLK_50Mhz) and p. 7 (FPGA V22, Bank 4). reference/board-manuals/tang_mega_138K_pins.cst
+      lines 3-4. Reference PPT slide 5 documents the 50 to 100 MHz PLL.
+  reset:
+    port: rst_n
+    pin: AA13
+    iostandard: LVCMOS33
+    bank: 5
+    vccio: 3.3
+    active_low: true
+    pull_mode: UP
+    pll_lock_release_policy: negedge_100mhz_then_4stage_sync
+    provenance: reference/board-manuals/Tang_Mega_NEO_Dock-138K_31004_Schematics.pdf and reference/board-manuals/Tang_Mega_NEO_Dock-138K_31005_Schematics.pdf,
+      physical pp. 2, 7, 9 (J2.60 BANK5_AA13 to EX_KEY.0 to USER_BUTTON0/S4, pressed to GND). reference/board-manuals/tang_mega_138k_30351_Schematics.pdf,
+      reference/board-manuals/tang_mega_138k_30353_Schematics..pdf, reference/board-manuals/tang_mega_138k_30354_Schematics..pdf,
+      physical pp. 1, 6, 7 (VCCIO5 3V3, C2400.60, Bank 5 AA13). reference/board-manuals/tang_mega_138K_pins.cst
+      lines 5-6 (sys_rst_n pull-up). Reference PPT slide 5 documents PLL LOCK sampling and four-stage release.
+peripherals:
+  uart:
+    fpga_rxd: V14
+    fpga_txd: U15
+    iostandard: LVCMOS33
+    bank: 5
+    vccio: 3.3
+    baudrate: 115200
+    data_bits: 8
+    parity: none
+    stop_bits: 1
+    host_bridge:
+      chip: FTDI FT2232
+      usb_vid: '0403'
+      usb_pid: '6010'
+      serial_number: 2025030317B
+      port: COM5
+      provenance: runs/phase0-audit/audit-summary.json jtag_evidence.ports, Windows PnP/pyserial (2026-12-03),
+        COM5 FTDIBUS VID_0403+PID_6010+2025030317B. .phase0/dock-connection-20261203-142817/uart-open.log records
+        passive open at 115200 8N1. The FTDI identity is from local enumeration. Dock p. 8 shows the BL616
+        UART circuit.
+    provenance: reference/board-manuals/Tang_Mega_NEO_Dock-138K_31004_Schematics.pdf and reference/board-manuals/Tang_Mega_NEO_Dock-138K_31005_Schematics.pdf,
+      physical pp. 2, 7, 8 (3V3 Bank 5; FPGA_UART.RX J2.54 BANK5_V14 via R57 to BL616_IO28_TX; FPGA_UART.TX
+      J2.50 BANK5_U15 via R58 to BL616_IO27_RX). reference/board-manuals/tang_mega_138k_30351_Schematics.pdf,
+      reference/board-manuals/tang_mega_138k_30353_Schematics..pdf, reference/board-manuals/tang_mega_138k_30354_Schematics..pdf,
+      physical pp. 1, 6, 7 (VCCIO5, C2400.54/.50 and FPGA Bank 5). reference/board-manuals/tang_mega_138K_pins.cst
+      lines 172-173 and 175-177 select 31004 or later RX.
+jtag:
+  mode: volatile_sram_only
+  cable: USB Debugger A
+  cable_index: 4
+  cable_serial: 2025030317A
+  device_name: GW5AST-138B
+  target_name: GW5AST-138B
+  idcode: '0x0001081B'
+  provenance: runs/phase0-audit/audit-summary.json jtag_evidence.ports, .scans and .d2xx (2026-12-03). FTDI
+    A serial resolves through D2XX to the current USB location. Standalone CLI scan with cable index 4 read
+    ID 0x0001081B. .phase0/dock-connection-20261203-142817/read-idcode.py and d2xx.log record the independent
+    JTAG DR read. Operator confirmation selects GW5AST-138B among scan aliases. Programmer --help lists operation
+    index 2 as SRAM Program.

@@ -8,6 +8,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import time
 import traceback
 from contextlib import contextmanager
@@ -355,6 +356,9 @@ def full_candidate(row, g1, proof, runtime, output, started, env):
 
 def finalize(output):
     state = read_json(output / "workflow.json")
+    if state.get("backend") == "altera" or (state.get("runtime") or {}).get("eda_vendor") == "altera":
+        import altera_workflow
+        return altera_workflow.finalize_altera_workflow(output)
     runtime = state["runtime"]
     g1 = np.load(output / "g1/reference.npy", allow_pickle=False)
     proof = read_json(output / "g1/reference.json")
@@ -542,7 +546,10 @@ def report(output, state):
     (output / "REPORT.zh-CN.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
-def workflow(deployment, cases, runtime_path, output):
+def workflow(deployment, cases, runtime_path, output, backend="auto", execute=False):
+    if backend == "altera" or (backend == "auto" and read_json(runtime_path).get("eda_vendor") == "altera"):
+        import altera_workflow
+        return altera_workflow.run_altera_workflow(deployment, cases, runtime_path, output, execute=execute)
     deployment, output = deployment.resolve(), output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     runtime = read_json(runtime_path)
@@ -662,7 +669,53 @@ def workflow(deployment, cases, runtime_path, output):
     return finalize(output)
 
 
+def dispatch_gowin(argv):
+    router = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    router.add_argument("--backend")
+    router.add_argument("--runtime", type=Path)
+    router.add_argument("--finalize", type=Path)
+    router.add_argument("--deployment", type=Path)
+    router.add_argument("--cases", type=Path)
+    options, remaining = router.parse_known_args(argv)
+    if options.finalize:
+        plan = options.finalize / "plan.json"
+        if not plan.is_file() or read_json(plan).get("board") != "TangMega138K":
+            return None
+    elif options.backend == "gowin":
+        pass
+    elif not options.runtime or read_json(options.runtime).get("eda_vendor") != "gowin":
+        return None
+
+    from run_gowin_workflow import main
+
+    if options.finalize:
+        return main(["--finalize", str(options.finalize), *remaining])
+    if options.cases:
+        router.error("Gowin generates its DSE matrix from --min-candidates and --dsp-cap")
+    if options.deployment:
+        deployment = yaml.safe_load(options.deployment.read_text(encoding="utf-8-sig"))
+        model, verification = deployment["model"], deployment["verification"]
+        home = options.deployment.resolve().parent
+        translated = [
+            "--model", str(home / model["path"]), "--inputs", str(home / verification["inputs"]),
+            "--board", deployment["board"], "--clock-mhz", str(1000 / deployment["clock_period_ns"]),
+            "--atol", str(verification.get("atol", 0.001)),
+            "--rtol", str(verification.get("rtol", 0.001)),
+        ]
+        associated = model.get("associated_files", [])
+        if len(associated) > 1:
+            router.error("Gowin accepts a single companion weights file")
+        if associated:
+            translated += ["--weights", str(home / associated[0])]
+        remaining = translated + remaining
+    prefix = ["--runtime", str(options.runtime)] if options.runtime else []
+    return main([*prefix, *remaining])
+
+
 if __name__ == "__main__":
+    routed = dispatch_gowin(sys.argv[1:])
+    if routed is not None:
+        raise SystemExit(routed)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-rank", nargs=2, type=Path)
     parser.add_argument("--finalize", type=Path)
@@ -670,6 +723,8 @@ if __name__ == "__main__":
     parser.add_argument("--cases", type=Path)
     parser.add_argument("--runtime", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--backend", choices=("auto", "vivado", "altera", "gowin"), default="auto")
+    parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     if args.native_rank:
         native_rank(*args.native_rank)
@@ -679,13 +734,14 @@ if __name__ == "__main__":
         if not all((args.deployment, args.cases, args.runtime, args.output)):
             parser.error("deployment, cases, runtime and fresh output are required")
         try:
-            state = workflow(args.deployment, args.cases, args.runtime, args.output)
+            state = workflow(args.deployment, args.cases, args.runtime, args.output, args.backend, execute=args.execute)
         except (ValueError, OSError, KeyError, AssertionError) as exc:
             traceback.print_exc()
             path = args.output / "workflow.json"
             if path.is_file():
                 state = read_json(path)
-                state.update(status="ERROR", error=str(exc), ended_utc=stamp())
+                failed_altera = state.get("backend") == "altera" and state.get("status") == "FAILED"
+                state.update(status="FAILED" if failed_altera else "ERROR", error=str(exc), ended_utc=stamp())
                 write_json(path, state)
                 report(args.output, state)
             raise SystemExit(1) from exc
