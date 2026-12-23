@@ -11,6 +11,9 @@ allowed-tools: Bash, Read, Write, Edit, Grep
 
 # PyTorch to FPGA
 
+> Xilinx-only legacy guide.
+> For DE25-Nano or general FPGA deployment, start with [fpga-nn-deploy](../fpga-nn-deploy/SKILL.md) and follow [ORDER.md](../ORDER.md).
+
 ## ⚠️ This skill has no executable helpers, and there is no PyTorch converter
 
 None of the scripts this skill names exist in the tree —

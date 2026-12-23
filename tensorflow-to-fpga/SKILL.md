@@ -10,6 +10,9 @@ allowed-tools: Bash, Read, Write, Edit, Grep
 
 # TensorFlow to FPGA
 
+> Xilinx-only legacy guide.
+> For DE25-Nano or general FPGA deployment, start with [fpga-nn-deploy](../fpga-nn-deploy/SKILL.md) and follow [ORDER.md](../ORDER.md).
+
 ## ⚠️ This skill has no executable helpers
 
 `scripts/detect_keras.py` and `scripts/convert_keras_to_hls.py` **do not exist in this
@@ -56,7 +59,7 @@ No script to run — the detection is in the line driver and reads the artefact 
 
 ```bash
 # what the driver does, in one call (prints its reasoning):
-python C:/Users/Administrator/Agentic_FPGA_Deployment_skills/scripts/line/run_line.py \
+python opt4-workflow/skills/scripts/line/run_line.py \
     --deployment <contract.yaml> --run <run-dir> --stages convert --dry-run
 ```
 
@@ -82,7 +85,7 @@ contract**, not by flags — precision, reuse factor, strategy, backend, io_type
 come from the contract, so a run is reproducible from it:
 
 ```bash
-python C:/Users/Administrator/Agentic_FPGA_Deployment_skills/hls4ml-convert/scripts/convert_keras.py \
+python opt4-workflow/skills/hls4ml-convert/scripts/convert_keras.py \
     --deployment <contract.yaml> \
     --output <run>/p2-convert/project \
     --evidence <run>/evidence/convert-evidence.json

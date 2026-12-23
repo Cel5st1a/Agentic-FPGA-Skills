@@ -1,0 +1,24 @@
+# hls4ml configuration template for altera-hls-convert.
+#
+# scripts/convert_altera.py renders this file from the deployment contract. Every
+# effective value below is overridden by the contract; the values here are the
+# documented defaults of this skill and are recorded (with this file's SHA-256) in
+# the conversion evidence. No model name, shape or layer precision is hardcoded as an
+# effective value.
+#
+# Backend: altera_sycl is the requester's Altera/SYCL backend name. It is NOT part of
+# the public hls4ml 0.8.1 release on PyPI: the script fails closed with a structured
+# UNSUPPORTED report when the backend is not installed, instead of silently switching
+# to another vendor backend.
+Model:
+  Precision:
+    default: ap_fixed<24,8>    # <total_bits, integer_bits>; overridden by contract
+  ReuseFactor: 2               # overridden by contract
+  Strategy: Latency            # Latency | Resource
+  BramFactor: 1000000000
+  TraceOutput: false
+
+Backend: altera_sycl
+ClockPeriod: 10.0              # ns; overridden by contract
+ClockUncertainty: 12.5         # percent
+IOType: io_parallel            # io_parallel | io_stream

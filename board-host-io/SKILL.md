@@ -5,6 +5,16 @@ description: Use when a profile-bound hls4ml board build needs UART host input/o
 
 # Board host I/O and numerical verification
 
+## DE25-Nano Altera JTAG and UART G4
+
+Use the [Rev. B profile](../board-profiles/DE25Nano/board_profile.md), [local runtime](../board-profiles/DE25Nano/runtime-altera-local.json), and the [Altera sequence](../ORDER.md#de25-nano-altera). The Windows bench used the FPGA UART bridge on COM7 at 115200 baud. Revalidate the actual device, cable and bridge for each live deployment.
+
+- The workflow holds the bench lock during `program,g4`. [program_quartus.py](scripts/program_quartus.py) checks the current Quartus archive, post-fit `io-scope.json`, part, cable and JTAG identity. Verify the current `.sof` SHA-256 against `SHA256SUMS.txt` before loading. The allowed operation is volatile JTAG `.sof` only. Never write Flash.
+- `opt4-workflow/skills/scripts/line/run_altera_uart.py` consumes the source-bound wrapper geometry and current program summary. The default zero-based smoke indices are `(39, 45)` for 46 or more samples, `(0, count - 1)` for 2–45, and `(0,)` for one. A smoke failure blocks the full sweep.
+- After smoke, capture every frozen sample, in order, with zero timeouts, bad frames, or retries. G4 codes must match G3 bit for bit, and each G4 output must be within `atol + rtol * abs(G1)` of G1 using contract tolerances. Preserve `hardware-program/summary.json`, `hardware-uart-g4/events.jsonl`, and `hardware-uart-g4/g4-audit.json`. A dry run or fixture leaves `hardware_verified=false`.
+
+## AX7A200B Vivado host path
+
 opt3宽流式适配器在握手接受拍后固定移动数据，避免全样本的运行时变址选择/写入；
 代价是额外输入移位寄存器。先看已有层级报告，不能从源码推定实际面积或时序提升。
 `build_host.py --start-stage impl|bitstream --prior-evidence <previous-stage.json>
@@ -13,7 +23,7 @@ opt3宽流式适配器在握手接受拍后固定移动数据，避免全样本�
 旧记录身份未知时先检查现存证据，不默认跳过阶段，不为可选诊断重跑已验收模型。
 使用范围和参数见 [opt3工具说明](../docs/opt3-tools.md)。
 
-S15-opt 当前规则见 [ORDER.md](../ORDER.md)：256 条完整板端输出仅按原 Python
+S15-opt 当前规则见 [ORDER.md](../ORDER.md)：契约内全部原始输入的板端输出仅按原 Python
 `abs(error)<=.001+.001*abs(ref)` 判断；HLS 对照是可选诊断，真实采集与模型身份仍须有证据。
 本版 transport 响应长度支持完整 16 位字段，512 维输出已做 RTL/主机解码回归；
 单包保留16位长度；完整样本超过单包容量时自动选chunked_v1，按32位样本extent分块，

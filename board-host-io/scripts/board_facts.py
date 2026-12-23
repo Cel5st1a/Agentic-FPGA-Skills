@@ -31,6 +31,13 @@ from pathlib import Path
 
 CLOCK_KINDS = ("differential", "single_ended")
 
+#: EDA vendor families this tree can build for. A profile states it so a consumer
+#: cannot silently apply a Xilinx pin/IO rule set to an Altera board (or the other
+#: way round). Older Xilinx-only profiles predate the field, so its absence means
+#: "xilinx"; anything else — including a TBD marker — is refused.
+EDA_VENDORS = ("xilinx", "altera")
+DEFAULT_EDA_VENDOR = "xilinx"
+
 #: Top-level port names by clock topology. The port names are part of the generated
 #: interface, so they are stated once here rather than spelled out per generator.
 CLOCK_PORTS = {"differential": ("sys_clk_p", "sys_clk_n"), "single_ended": ("sys_clk",)}
@@ -47,6 +54,10 @@ def _require(mapping: dict, key: str, where: str):
     if value in (None, "", [], {}):
         raise BoardFactError(f"{where} declares no {key!r}: the board profile must state it, "
                              f"and a board fact is never guessed")
+    if isinstance(value, str) and value.strip().upper().startswith("TBD"):
+        raise BoardFactError(
+            f"{where} declares unresolved TBD marker {key}={value!r}: replace it before building"
+        )
     return value
 
 
@@ -58,6 +69,22 @@ def _provenance(block: dict, where: str) -> str:
             f"from (board manual, vendor XDC, or a measured bench), because that is what "
             f"distinguishes a declared board from a remembered one")
     return value.strip()
+
+
+def _eda_vendor(profile: dict, where: str) -> str:
+    """The board's EDA vendor family, refused if unknown or still a TBD marker."""
+    value = profile.get("eda_vendor", DEFAULT_EDA_VENDOR)
+    if not isinstance(value, str) or not value.strip():
+        raise BoardFactError(f"{where} declares eda_vendor={value!r}: the EDA vendor is a board "
+                             f"fact, and a board fact is never guessed")
+    vendor = value.strip().lower()
+    if vendor.startswith("tbd"):
+        raise BoardFactError(f"{where} declares eda_vendor={value!r}: replace the TBD marker with "
+                             f"one of {list(EDA_VENDORS)} before building")
+    if vendor not in EDA_VENDORS:
+        raise BoardFactError(f"{where} declares eda_vendor={value!r}; known vendors are "
+                             f"{list(EDA_VENDORS)}")
+    return vendor
 
 
 def _usb_id(value, where: str) -> int:
@@ -135,6 +162,7 @@ class BoardFacts:
     uart_rx_pin: str
     uart_tx_pin: str
     uart_iostandard: str
+    eda_vendor: str = DEFAULT_EDA_VENDOR
     uart_usb_vid: int | None = None
     uart_usb_pid: int | None = None
     uart_bridge_serial: str | None = None
@@ -157,6 +185,7 @@ class BoardFacts:
     def to_record(self) -> dict:
         return {
             "board_id": self.board_id, "part": self.part,
+            "eda_vendor": self.eda_vendor,
             "pins_profile": str(self.profile_path),
             "clock": {"kind": self.clock_kind, "pins": list(self.clock_pins),
                       "ports": list(self.clock_ports),
@@ -222,6 +251,7 @@ def load_facts(profile: dict, profile_path: Path | str) -> BoardFacts:
     jtag = profile.get("jtag") or {}
     return BoardFacts(
         profile_path=path, board_id=board_id, part=str(part),
+        eda_vendor=_eda_vendor(profile, where),
         clock_kind=kind, clock_pins=pins, clock_iostandard=str(clock_standard),
         reference_mhz=reference_mhz, core_frequency_mhz=core_frequency_mhz,
         reset_pin=str(reset_pin), reset_iostandard=str(reset_standard),

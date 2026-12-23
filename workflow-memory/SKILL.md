@@ -10,6 +10,18 @@ allowed-tools: Bash, Read, Write, Grep, Glob
 
 # Workflow Memory
 
+## DE25-Nano real-board priors
+
+The [examples directory](examples/) contains 16 verified DE25-Nano Rev. B baseline models: K1, MLP, K3, K3BN, ACNN, Conv1D-small, Conv2D, 3-layer ONNX, Dense100, Jettagger, Ours, Pure AE, branched QONNX, Conv2D autoencoder, QKeras MNIST Dense, and QCNN MNIST. Together they cover the [seven supported formats](../fpga-nn-deploy/SKILL.md#seven-supported-altera-model-formats-and-automatic-routing). Preparation uses compatible prior configurations to seed cases and filters them against requested limits. New deployments earn their own evidence.
+
+The [canonical report step](../fpga-nn-deploy/SKILL.md#6-report-and-record-memory) uses `generate_report.py --record-memory` to call the same writer as this standalone command. Set `$run` to a finalized Altera workflow or complete, audited live candidate directory.
+
+```powershell
+& framework/.venv/Scripts/python.exe opt4-workflow/skills/workflow-memory/scripts/record_workflow.py --run $run
+```
+
+The Altera writer independently audits finalized live hardware evidence and keys the record by the normalized run directory and verified `.sof` hashes. Repeated recording returns the same file. `--out-dir` selects a different memory directory, and `--project` sets the project label. Report partial/failed evidence separately and omit memory recording for those runs. Existing Vivado recording and configuration metadata commands remain available.
+
 ## Purpose
 Build a knowledge base of successful (and failed) FPGA+AI configurations to
 accelerate future projects. When the user starts a new conversion or build,
@@ -114,7 +126,7 @@ Each workflow entry is a JSON file in `workflow-memory/examples/`:
 
 ## Usage
 
-### Record success
+### Record configuration metadata
 ```bash
 python scripts/record_workflow.py \
     --config hls4ml_config.yaml \

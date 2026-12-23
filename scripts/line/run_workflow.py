@@ -355,6 +355,9 @@ def full_candidate(row, g1, proof, runtime, output, started, env):
 
 def finalize(output):
     state = read_json(output / "workflow.json")
+    if state.get("backend") == "altera" or (state.get("runtime") or {}).get("eda_vendor") == "altera":
+        import altera_workflow
+        return altera_workflow.finalize_altera_workflow(output)
     runtime = state["runtime"]
     g1 = np.load(output / "g1/reference.npy", allow_pickle=False)
     proof = read_json(output / "g1/reference.json")
@@ -542,7 +545,10 @@ def report(output, state):
     (output / "REPORT.zh-CN.md").write_text("\n".join(lines) + "\n", encoding="utf8")
 
 
-def workflow(deployment, cases, runtime_path, output):
+def workflow(deployment, cases, runtime_path, output, backend="auto", execute=False):
+    if backend == "altera" or (backend == "auto" and read_json(runtime_path).get("eda_vendor") == "altera"):
+        import altera_workflow
+        return altera_workflow.run_altera_workflow(deployment, cases, runtime_path, output, execute=execute)
     deployment, output = deployment.resolve(), output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     runtime = read_json(runtime_path)
@@ -670,6 +676,8 @@ if __name__ == "__main__":
     parser.add_argument("--cases", type=Path)
     parser.add_argument("--runtime", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--backend", choices=("auto", "vivado", "altera"), default="auto")
+    parser.add_argument("--execute", action="store_true")
     args = parser.parse_args()
     if args.native_rank:
         native_rank(*args.native_rank)
@@ -679,13 +687,14 @@ if __name__ == "__main__":
         if not all((args.deployment, args.cases, args.runtime, args.output)):
             parser.error("deployment, cases, runtime and fresh output are required")
         try:
-            state = workflow(args.deployment, args.cases, args.runtime, args.output)
+            state = workflow(args.deployment, args.cases, args.runtime, args.output, args.backend, execute=args.execute)
         except (ValueError, OSError, KeyError, AssertionError) as exc:
             traceback.print_exc()
             path = args.output / "workflow.json"
             if path.is_file():
                 state = read_json(path)
-                state.update(status="ERROR", error=str(exc), ended_utc=stamp())
+                failed_altera = state.get("backend") == "altera" and state.get("status") == "FAILED"
+                state.update(status="FAILED" if failed_altera else "ERROR", error=str(exc), ended_utc=stamp())
                 write_json(path, state)
                 report(args.output, state)
             raise SystemExit(1) from exc

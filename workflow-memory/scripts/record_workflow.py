@@ -16,8 +16,11 @@ so the memory travels with the skills working copy. `--out-dir` overrides that.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -34,8 +37,6 @@ HARD_GATES = (
 
 
 def sha256_file(path: Path) -> str:
-    import hashlib
-
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for block in iter(lambda: handle.read(1 << 20), b""):
@@ -154,9 +155,65 @@ def from_run(run_dir: Path) -> tuple[dict, list[str]]:
     return facts, refusals
 
 
-def main() -> int:
+def record_altera(run, out, project=None):
+    line = SKILL_DIR.parent / "scripts/line"
+    sys.path.insert(0, str(line))
+    from generate_report import build_report
+
+    report = build_report(run)
+    if not (report["finalized"] and report["verdict"] == "PASS" and report["hardware_verified"]):
+        raise ValueError("memory recording requires finalized live-hardware PASS evidence")
+    verified = [row for row in report["candidates"] if row["hardware_verified"]]
+    selected = next(row for row in verified if row["id"] == report["selected"])
+    identity = hashlib.sha256(json.dumps(
+        [os.path.normcase(str(run.resolve())), sorted(row["bitstream"]["sha256"] for row in verified)],
+        separators=(",", ":"),
+    ).encode()).hexdigest()
+    model = selected["model"] or {}
+    frontend = model.get("frontend")
+    candidates = []
+    for item in verified:
+        row = {key: item[key] for key in ("id", "precision", "reuse_factor", "layer_reuse_factors",
+                                          "core_cycles", "adapter_cycles", "effective_sha256")}
+        for key, metric in item["resources"].items():
+            row[key] = (metric or {}).get("used")
+            total_key = "dsp_fitter_total" if key == "dsp" else f"{key}_total"
+            row[total_key] = (metric or {}).get("available")
+        row["sof_sha256"] = item["bitstream"]["sha256"]
+        row["max_abs_error"] = item["numerical"]["G1-G4"]["max_abs_error"]
+        row["samples"] = item["uart"]["received_samples"]
+        candidates.append(row)
+    entry = dict(
+        schema_version=1, identity=identity, timestamp=datetime.now(CST).isoformat(timespec="seconds"),
+        project=project or run.name, status="success", backend="oneAPI", board="DE25Nano",
+        run=run.name, run_dir=str(run), requirements=report["requirements"],
+        model=dict(frontend=frontend, framework="ONNX" if frontend == "onnx" else
+                   "QKeras" if frontend == "qkeras_json_weights" else "Keras",
+                   input_shape=(model.get("input_shape") or [None])[1:], precision=selected["precision"],
+                   reuse_factor=selected["reuse_factor"], topology=model.get("topology"),
+                   activation_signature=model.get("activation_signature")),
+        results=dict(g1="PASSED", g2="PASSED", g3="PASSED", g4="PASSED", programmed=True, hardware_verified=True),
+        measured=dict(hardware_verified=True, clock_mhz=report["requirements"]["clock_mhz"],
+                      selected=report["selected"], candidates=candidates),
+        evidence_hashes={row["id"]: row["evidence_hashes"] for row in verified},
+    )
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f"workflow_de25nano_{identity}.json"
+    # Publish a complete record at most once, including concurrent identical invocations.
+    with tempfile.TemporaryDirectory(prefix=".record-", dir=out) as scratch:
+        target = Path(scratch) / "record.json"
+        target.write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        try:
+            os.link(target, path)
+        except FileExistsError:
+            if (load_json(path) or {}).get("identity") != identity:
+                raise ValueError(f"memory identity conflicts with {path}")
+    return path
+
+
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Record FPGA+AI workflow")
-    parser.add_argument("--project", required=True)
+    parser.add_argument("--project")
     parser.add_argument("--status", default="success")
     parser.add_argument("--run", type=Path, default=None,
                         help="run directory: record the measured evidence instead of free-form fields")
@@ -186,7 +243,22 @@ def main() -> int:
     parser.add_argument("--board", default=None)
     parser.add_argument("--part", default=None)
     parser.add_argument("--notes", default="")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.run:
+        run = args.run.resolve()
+        try:
+            workflow = load_json(run / "workflow.json") or {}
+            if workflow.get("backend") == "altera" or (run / "candidate-result.json").is_file():
+                if args.status != "success":
+                    raise ValueError("Altera memory requires --status success")
+                path = record_altera(run, args.out_dir, args.project)
+                print(json.dumps({"recorded": True, "path": str(path), "status": "success"}, indent=2))
+                return 0
+        except (ValueError, OSError, KeyError, TypeError) as exc:
+            print(json.dumps({"recorded": False, "refusals": [str(exc)]}, indent=2))
+            return 2
+    if not args.project:
+        parser.error("--project is required for Vivado or free-form recording")
 
     entry = {
         "timestamp": datetime.now(CST).isoformat(timespec="seconds"),
