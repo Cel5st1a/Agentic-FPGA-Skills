@@ -10,7 +10,7 @@
 
 The workflow enforces a strict division of responsibilities: **the agent performs design-space exploration and failure-driven revision, whereas deterministic tools execute every build and issue every pass/fail verdict**. All workflow scripts run standalone from the command line without binding to a specific LLM or agent harness. Alongside the 22 modular Agent Skills and board profiles, this repository publishes the verified cross-vendor experimental tables (`experiments/`) covering 15 neural-network models across three physical FPGA platforms.
 
-[Workflow Architecture](#workflow-architecture--core-mechanisms) · [Platforms & Branches](#target-platforms--reproducibility-branches) · [Workflow Results](#workflow-evaluation) · [Experimental Data](#experimental-dataset--local-verification) · [Skills Catalog](#skills-catalog-22-agent-skills) · [Quick Start](#quick-start) · [Safety & Tests](#safety-discipline--offline-verification)
+[Workflow Architecture](#workflow-architecture--core-mechanisms) · [Platforms & Branches](#target-platforms--reproducibility-branches) · [Workflow Results](#workflow-evaluation) · [Protocol & Prompts](#experimental-protocol--example-prompts) · [Experimental Data](#experimental-dataset--local-verification) · [Skills Catalog](#skills-catalog-22-agent-skills) · [Quick Start](#quick-start) · [Safety & Tests](#safety-discipline--offline-verification)
 
 ---
 
@@ -138,12 +138,85 @@ Recomputing pairwise latency–DSP non-dominance over all **93** signoff-qualifi
 
 ---
 
+## Experimental Protocol & Example Prompts
+
+All evaluations share one deterministic verification contract: a **100 MHz** core clock (`WNS ≥ 0`), elementwise numerical acceptance **`|y − r| ≤ 0.001 + 0.001|r|`** across all validation frames, **volatile JTAG SRAM** programming only (zero Flash writes), framed UART readback (`115,200` baud, CRC-16) with on-chip cycle counters excluding serial transfer, and SHA-256 binding between bitstreams and post-fit reports.
+
+| Experiment | Objective | Benchmark Scope | Agent Stack(s) | Prompt Template |
+| --- | --- | --- | --- | --- |
+| **Exp. 1** | With-Skills vs. Without-Skills ablation + 1 h timing breakdown | 15 models × 3 boards (+ 2 CNNs × AMD/Intel 1 h isolated) | `Codex CLI` (`GPT-6.2-sol` / `GPT-6.2-astra`) | [Standard With-Skills](experiments/PROTOCOL_AND_PROMPTS.md#a1-standard-with-skills-prompt-chinese) vs. [Without-Skills Control](experiments/PROTOCOL_AND_PROMPTS.md#a2-without-skills-control-prompt-chinese) & [1 h Isolated](experiments/PROTOCOL_AND_PROMPTS.md#a3-one-hour-isolated-equal-budget-prompts-english) |
+| **Exp. 2** | Full-suite cross-platform delivery at 100 MHz | 15 canonical models × 3 boards (+ 1 Intel ONNX) | `Codex CLI` (`GPT-6.2-sol`) | [Standard With-Skills](experiments/PROTOCOL_AND_PROMPTS.md#a1-standard-with-skills-prompt-chinese) |
+| **Exp. 3** | Cross-agent stack portability | Single-hidden-layer MLP (`k1`) × 3 boards | `Codex CLI` (`GPT-6.2-sol`) vs. `DeepSeek Harness` (`DeepSeek V4.1 Flash`) | [Standard With-Skills](experiments/PROTOCOL_AND_PROMPTS.md#a1-standard-with-skills-prompt-chinese) & [Cross-Agent Prompt](experiments/PROTOCOL_AND_PROMPTS.md#a4-cross-agent-stack-prompt-english--deepseek-harness) |
+| **Exp. 4A / 4C** | Early screening (`175` candidates), 2D Pareto (`93` builds), G2 LUT replay | 45 model–board pairs + Intel HLS/LUT ablations | `Codex CLI` (`GPT-6.2-sol`) + scripted G2 replay | [Standard With-Skills](experiments/PROTOCOL_AND_PROMPTS.md#a1-standard-with-skills-prompt-chinese) |
+| **Exp. 5A** | Prompt wording & language robustness | Single-hidden-layer MLP (`k1`) × 3 boards | `Codex CLI` (`GPT-6.2-sol`) | [Std. Chinese](experiments/PROTOCOL_AND_PROMPTS.md#a1-standard-with-skills-prompt-chinese) / [English](experiments/PROTOCOL_AND_PROMPTS.md#a5-standard-english-prompt-exp-5a) / [Informal Chinese](experiments/PROTOCOL_AND_PROMPTS.md#a6-informal-chinese-prompt-exp-5a) |
+| **Exp. 5B** | Natural-language DSP-cap Pareto switching | 64-sample CNN encoder (`≤ 120 / 24 / 4` DSPs) | `Codex CLI` (`GPT-6.2-sol`) | [DSP-Constrained Prompt](experiments/PROTOCOL_AND_PROMPTS.md#a7-dsp-constrained-prompt-exp-5b) |
+
+<details>
+<summary><strong>Expand Canonical 15-Model Benchmark Suite (Tiers T0–T3)</strong></summary>
+
+| Tier | Model | Operators (Frontend) | In / Out | Params | Std. G4 Frames (A / I / G) |
+| :---: | --- | --- | :---: | ---: | :---: |
+| T0 | Single-hidden-layer MLP (`k1`) | Dense / ReLU / Sigmoid (Keras) | `10 / 1` | `385` | `256 / 256 / 256` |
+| T1 | Three-hidden-layer MLP (`keras_3layer`) | Dense / ReLU / Softmax (Keras) | `16 / 5` | `4,389` | `256 / 100 / 256` |
+| T1 | Waveform MLP encoder (`mlp`) | Dense / ReLU encoder (Keras) | `64 / 4` | `6,372` | `256 / 256 / 256` |
+| T1 | Four-channel 1D CNN (`keras_conv1d_small`) | Conv1D / Dense / Softmax (Keras) | `40 / 5` | `171` | `256 / 100 / 256` |
+| T1 | 64-sample CNN encoder (`asymmetric_cnn_fc`) | Conv1D / MaxPool / Dense (Keras) | `64 / 4` | `1,476` | `256 / 256 / 256` |
+| T2 | Batch-normalized MLP (`keras_3layer_bn`) | Dense / BN / ReLU / Softmax (Keras) | `16 / 5` | `4,921` | `256 / 100 / 256` |
+| T2 | 8×8 CNN (`keras_conv2d_model`) | Conv2D / Dense / Softmax (Keras) | `64 / 10` | `1,310` | `256 / 100 / 256` |
+| T2 | MNIST quantized MLP (`qkeras_mnist_dense`) | QDense / PO2 / QAct / Softmax (QKeras) | `784 / 10` | `15,910` | `256 / 256 / 256` |
+| T2 | Jet-tagging CNN (`jettagger_conv2d`) | Strided Conv2D / Dense / Softmax (Keras) | `625 / 5` | `867` | `256 / 256 / 256` |
+| T3 | 5×100 MLP (`keras_dense100`) | Deep wide Dense / Softmax (Keras) | `16 / 5` | `42,605` | `256 / 256 / 256` |
+| T3 | Two-branch QONNX CNN (`branched_qonnx`) | Multi-branch Conv2D / Concat (QONNX) | `768 / 512` | `174` | `256 / 256 / 256` |
+| T3 | MNIST quantized CNN (`qcnn_mnist`) | QConv2D / Pool / QDense / Softmax (QKeras) | `784 / 10` | `6,490` | `100 / 100 / 100` |
+| T3 | 32×32 image autoencoder (`autoencoder_conv2d`) | Conv2D / Pool / UpSampling AE (Keras) | `1,024 / 1,024` | `1,185` | `100 / 100 / 100` |
+| T3 | 4-output residual encoder (`fullkit_ours_encoder`) | Conv1D / BN / ELU / Softsign (Keras) | `256 / 4` | `3,212` | `256* / 256 / 256` |
+| T3 | 8-output residual encoder (`fullkit_pure_ae_encoder`) | Conv1D / BN / ELU / Softsign (Keras) | `256 / 8` | `5,264` | `256* / 256 / 256` |
+
+*\*An equivalent ONNX export of `keras_3layer` (4,389 params, 100 frames) is tracked separately on Intel. AMD evaluated 7,495 validation windows for both T3 residual encoders in Experiment 2.*
+
+</details>
+
+### Representative Input Prompts (Sanitized)
+
+**1. Standard deployment request (`Exp. 5A · en_standard`):**
+```text
+Please invoke the repository's fpga-nn-deploy skills (following the frozen <SKILLS_DIR>/ORDER.md strictly)
+to deploy the model <MODEL_PATH> (with weights in the same directory) with test inputs <INPUTS_PATH>
+onto the <BOARD_NAME> board at 100 MHz.
+Requirements: match the original Python model within atol=0.001 and rtol=0.001; automatically run
+model conversion, Pareto selection over at least 2 valid live-board candidates, four-stage G1-G4
+numerical comparison, volatile JTAG programming, and UART hardware testing; write complete reports
+(Markdown + JSON) to <RUN_OUTPUT_DIR>. Do not modify existing repository source code or workflow-memory.
+```
+
+**2. DSP-constrained selection request (`Exp. 5B · <DSP_CAP> = 120 / 24 / 4`):**
+```text
+请调用仓库中的 fpga-nn-deploy skills（严格按冻结版 <SKILLS_DIR>/ORDER.md 顺序执行），将模型
+<MODEL_PATH> 与测试数据 <INPUTS_PATH> 部署到 <BOARD_NAME>（100 MHz）开发板上。
+要求：与原始 Python 模型误差满足 atol=0.001, rtol=0.001，同时严格限制 DSP 用量不超过 <DSP_CAP>
+并优先选择最省 DSP 资源的方案；自动完成至少 2 个有效候选的帕累托选优、G1-G4 四阶段对比、
+易失 JTAG 实板部署与串口测试，在 <RUN_OUTPUT_DIR> 输出完整执行报告（Markdown + JSON）。
+不要修改仓库现有源码或 workflow-memory。
+```
+
+**3. Informal non-specialist request (`Exp. 5A · zh_casual`, no gate or Pareto jargon):**
+```text
+帮我用仓库里的部署技能（在 <SKILLS_DIR>），把 <MODEL_PATH> 这个网络（权重在同目录，测试输入在 <INPUTS_PATH>）
+上到 <BOARD_NAME> 板子上跑 100 MHz，误差控制在千分之一以内，多试几个方案挑一个又快又省资源的，
+真板串口测完把完整结果报告（Markdown + JSON）放 <RUN_OUTPUT_DIR> 里，别改仓库代码和记忆库。
+```
+
+See **[experiments/PROTOCOL_AND_PROMPTS.md](experiments/PROTOCOL_AND_PROMPTS.md)** for all seven verbatim sanitized templates (including the Standard Chinese baseline, Without-Skills control prompt with isolation rules, 1-hour equal-budget breakdown prompts, Cross-Agent `DeepSeek Harness` prompt, and the standardized JSON report schema).
+
+---
+
 ## Experimental Dataset & Local Verification
 
-The [`experiments/`](experiments/README.md) directory ships both the consolidated tables backing Figs. 2–5 (`experiments/paper_tables/`) and the full workflow measurement supplement (`experiments/supplement/`, Tables S1–S6 and S8):
+The [`experiments/`](experiments/README.md) directory ships the full protocol/prompt specification (`PROTOCOL_AND_PROMPTS.md`), the consolidated tables backing Figs. 2–5 (`experiments/paper_tables/`), and the workflow measurement supplement (`experiments/supplement/`, Tables S1–S6 and S8):
 
 | Path | Contents |
 | --- | --- |
+| [`experiments/PROTOCOL_AND_PROMPTS.md`](experiments/PROTOCOL_AND_PROMPTS.md) | Full experiment matrix (Exp. 1–5), 15-model benchmark table, verification/isolation protocol, all 7 sanitized prompt templates, and standardized JSON deliverable schema |
 | [`experiments/paper_tables/`](experiments/README.md#consolidated-workflow-tables) | Consolidated audit CSVs backing Figs. 2–5: `Exp1_paired_performance_cost.csv`, `Selection_by_task.csv`, `Gowin_Exp1_report_reuse.csv`, `Gowin_Exp1_reconciliation.csv`, `amd_15models_screening_funnel.csv`, `amd_15models_candidates_detail.csv`, `exp2_45models_consolidated.csv`, `exp3_cross_agent_consolidated.csv`, `exp5a_prompt_robustness_consolidated.csv` |
 | [`experiments/supplement/S1-S4/`](experiments/supplement/S1-S4/data/README.md) | Per-board 100 MHz deployment tables (`tableS1_AMD.csv`, `tableS2_Intel.csv`, `tableS3_Gowin.csv`), historical & 1-hour paired runs (`tableS4a–c`), `manifest.json`, and `generate.py` |
 | [`experiments/supplement/S5_4A/`](experiments/supplement/S5_4A/tableS5_4a_notes.md) | Candidate screening funnel (`tableS5_4a_funnel.csv`) and latency–DSP Pareto pools (`tableS5_4a_candidates.csv`) |

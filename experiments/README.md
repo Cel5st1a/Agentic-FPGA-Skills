@@ -1,6 +1,8 @@
 # Workflow Experimental Dataset
 
-This directory distributes the verified cross-vendor measurement tables backing the workflow evaluation summarized in the [root README](../README.md) (AMD Artix-7 `AX7A200B`, Intel Agilex 5 `DE25-Nano Rev. B`, and Gowin `Tang Mega 138K` at 100 MHz).
+This directory distributes the verified cross-vendor measurement tables, experimental protocol, and sanitized prompt templates backing the workflow evaluation summarized in the [root README](../README.md) (AMD Artix-7 `AX7A200B`, Intel Agilex 5 `DE25-Nano Rev. B`, and Gowin `Tang Mega 138K` at 100 MHz).
+
+- **Protocol & Input Prompts:** See [PROTOCOL_AND_PROMPTS.md](PROTOCOL_AND_PROMPTS.md) for the complete experiment matrix (Exp. 1–5), canonical 15-model benchmark suite (Tiers T0–T3), verification/isolation rules, and sanitized prompt templates (With-Skills, Without-Skills, 1-hour equal-budget breakdown, Cross-Agent, English/Informal variants, and DSP-constrained switching).
 
 ## Consolidated Workflow Tables
 
