@@ -1,0 +1,169 @@
+{
+  "scope": "Observed read access does not prove that the artifacts caused any deployment choice. Trace lines are one-based.",
+  "amd": {
+    "archive": "rdtm-amd-campaign/rdtm-amd-summary-bundle-20261205.zip",
+    "sessions": [
+      {
+        "variant": "zh_standard",
+        "prompt": "prompts/exp3a-exp1-codex-k1-with-skills.txt",
+        "archive_read_prohibited": false,
+        "archive_access_flag": true,
+        "trace": "runs/paper-exp3-amd-codex-gpt62sol-k1/_harness/events.jsonl",
+        "sha256": "bbdc0068d85cc8699f47f23c9c9d6bcccf85fdf351f7ce3b0d25f91425039155",
+        "reads": [
+          {
+            "line": 48,
+            "item": "item_23",
+            "path": "archives/F3/opt2-s15-k1-01/workspace/runs/k1/20261027-05/contract/k1-package/deployment.yaml",
+            "observed": "TableSize: 65536"
+          },
+          {
+            "line": 50,
+            "item": "item_24",
+            "path": "archives/F3/opt2-s15-k1-01/workspace/runs/k1/20261027-05/p4-analysis/summary.md",
+            "observed": "Sigmoid table 65536"
+          }
+        ]
+      },
+      {
+        "variant": "en_standard",
+        "prompt": "prompts/exp5a-codex-k1-en.txt",
+        "archive_read_prohibited": true,
+        "archive_access_flag": false
+      },
+      {
+        "variant": "zh_casual",
+        "prompt": "prompts/exp5a-codex-k1-casual.txt",
+        "archive_read_prohibited": true,
+        "archive_access_flag": false
+      }
+    ],
+    "informal_report": "per-run-reports/paper-exp5-amd-codex-gpt62sol-k1-casual/report.json",
+    "chosen": "b",
+    "rule": "Minimize worst adapter cycles and peak routed share among LUT, FF, DSP and BRAM; Pareto filter, then equal min-max-normalized sum within the front. Break ties by smaller peak share, fewer cycles, then ID.",
+    "english_selected_max_cycles": 18,
+    "english_selected_dsp": 176.0,
+    "informal_points": [
+      {
+        "candidate": "a",
+        "max_cycles": 18,
+        "dsp": 457,
+        "peak_fraction": 0.6175675675675676,
+        "absolute_only_violations": 0,
+        "values": 256,
+        "max_abs_error": 0.00046831369400024414,
+        "summary": "runs/paper-exp5-amd-codex-gpt62sol-k1-casual/w/k/a/hardware-validation/summary.json",
+        "score": 1.0
+      },
+      {
+        "candidate": "b",
+        "max_cycles": 31,
+        "dsp": 103,
+        "peak_fraction": 0.13918918918918918,
+        "absolute_only_violations": 0,
+        "values": 256,
+        "max_abs_error": 0.00046831369400024414,
+        "summary": "runs/paper-exp5-amd-codex-gpt62sol-k1-casual/w/k/b/hardware-validation/summary.json",
+        "score": 0.33463781611047294
+      },
+      {
+        "candidate": "c",
+        "max_cycles": 86,
+        "dsp": 16,
+        "peak_fraction": 0.05906576980568012,
+        "absolute_only_violations": 0,
+        "values": 256,
+        "max_abs_error": 0.00046831369400024414,
+        "summary": "runs/paper-exp5-amd-codex-gpt62sol-k1-casual/w/k/c/hardware-validation/summary.json",
+        "score": 1.0
+      }
+    ]
+  },
+  "intel": {
+    "archive": "Intel/rdtm-intel-de25nano-delivery-20261208.zip",
+    "sessions": [
+      {
+        "variant": "zh_standard",
+        "trace": "rdtm-intel-de25nano-delivery-20261208/evidence/blind-skills-k1-e2e/codex/events.jsonl",
+        "sha256": "97a308e33d15158e012b93a8b445998bd926b8f8915a50dc70e9d0c8af1505a3",
+        "reads": [
+          {
+            "line": 71,
+            "item": "item_36",
+            "path": "runs/k1-de25-revb-p1-workflow-r1/REPORT.zh-CN.md",
+            "observed": "|p18-rf10-16|33/188|33/376|"
+          }
+        ]
+      },
+      {
+        "variant": "en_standard",
+        "trace": "rdtm-intel-de25nano-delivery-20261208/evidence/paper-exp5-intel-codex-gpt62sol-k1-en/codex/events.jsonl",
+        "sha256": "599cab06c2d9c68b9f90c579d2d5c9295e91694a27fa67a3fc1043fff16c2e17",
+        "reads": [
+          {
+            "line": 94,
+            "item": "item_47",
+            "path": "k1-de25-revb*",
+            "observed": "ReuseFactor: 10"
+          },
+          {
+            "line": 96,
+            "item": "item_48",
+            "path": "k1-de25-revb-p18-rf10-16-r1",
+            "observed": "candidate-plan.json status="
+          }
+        ]
+      },
+      {
+        "variant": "zh_casual",
+        "trace": "rdtm-intel-de25nano-delivery-20261208/evidence/paper-exp5-intel-codex-gpt62sol-k1-casual/codex/events.jsonl",
+        "sha256": "a6b509412943a503b04df092e68847e65675c08028498589f8bcb224c6cb1510",
+        "reads": [
+          {
+            "line": 74,
+            "item": "item_37",
+            "path": "workflow-memory/examples/workflow_de25nano_k1_revb_20261126.json",
+            "observed": "51 cyc, 33 DSP"
+          },
+          {
+            "line": 76,
+            "item": "item_38",
+            "path": "runs/k1-de25-revb-p18-rf10-16-r2/deployment.yaml",
+            "observed": "path: ../../starter-models/k1/original/KERAS_1layer.json",
+            "evidence": "Three returned YAML documents have distinct model paths for template, current candidate and earlier run."
+          }
+        ]
+      },
+      {
+        "variant": "dsp_capped",
+        "trace": "rdtm-intel-de25nano-delivery-20261208/evidence/paper-exp5-intel-codex-gpt62sol-acnn-dspcap/codex/events.jsonl",
+        "sha256": "5d6304859131ceb6f1ae3c4016b7914153aa7fd8b677e55dd348cfe00656cb32",
+        "reads": [
+          {
+            "line": 93,
+            "item": "item_45",
+            "path": "runs/rdtm-exp2-waveform-e2e/report/deployment-report.json",
+            "observed": "candidate-02 @{selected=candidate-02"
+          }
+        ]
+      }
+    ],
+    "informal_report": "rdtm-intel-de25nano-delivery-20261208/evidence/paper-exp5-intel-codex-gpt62sol-k1-casual/report/deployment-report.json",
+    "chosen": "candidate-03",
+    "rule": "Odatix Pareto fronts then measured cycles, DSP, LUT and ID",
+    "g4_candidates": [
+      2,
+      2,
+      3
+    ],
+    "extra_informal_point": {
+      "candidate": "p18-rf10-16",
+      "dsp": 33,
+      "adapter_cycles": 51,
+      "g4_samples": 256,
+      "max_error": 0.0005753040313720703,
+      "violations": 0
+    },
+    "extra_informal_audit": "rdtm-intel-de25nano-delivery-20261208/evidence/paper-exp5-intel-codex-gpt62sol-k1-casual/hardware/recovery-p18/candidate/hardware-uart-g4/g4-audit.json"
+  }
+}

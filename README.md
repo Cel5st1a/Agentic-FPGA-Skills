@@ -1,95 +1,251 @@
 # Agentic FPGA Skills
 
-面向神经网络跨厂商 FPGA 部署的 **22 个 Agent Skills**、板卡硬件档案、确定性四级验证（G1–G4）与多候选帕累托优选（Odatix 4.0.0）工作流脚本及离线单测。脚本可直接通过命令行调用，无需绑定特定 LLM 或 Harness。
+[![Agent Skills](https://img.shields.io/badge/Agent%20Skills-22-142E43?style=flat-square)](#skills-catalog-22-agent-skills)
+[![Platforms](https://img.shields.io/badge/FPGAs-AMD%20%7C%20Intel%20%7C%20Gowin%20(100%20MHz)-3A607B?style=flat-square)](#target-platforms--reproducibility-branches)
+[![Verification](https://img.shields.io/badge/Live--Board%20Verified-45%2F45%20Pairs%20(93%2F93%20Qualified)-2E7D32?style=flat-square)](#2-staged-verification--early-screening-exp-4a--4c--c1)
+[![Pareto](https://img.shields.io/badge/Measured%20Pareto-45%2F45%20on%20Frontier-5C6BC0?style=flat-square)](#3-hardware-measured-2d-pareto-selection--dsp-caps-exp-4a--5b--c2)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=flat-square)](LICENSE)
 
-当前版本为 **RDTM 三厂商统一发布版（2026-12-23）**，同时覆盖三大 FPGA 厂商实验线：
+**A verification-gated, agent-assisted workflow and modular skill library for deploying and verifying neural networks on FPGAs across AMD Artix-7, Intel Agilex 5, and Gowin Tang Mega 138K platforms at 100 MHz.**
 
-| 厂商 / 实验线 | 目标开发板与器件 | 工具链路线（100 MHz） | 原样冻结实验分支 / Tag（逐字节可复现） |
-| --- | --- | --- | --- |
-| **AMD / Xilinx** | ALINX AX7A200B (`xc7a200tfbg484-2`, Artix-7) | hls4ml + Vitis HLS (CSim) + Vivado + 易失 JTAG `.bit` + UART | [`exp-amd-ax7a200b`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-amd-ax7a200b) · `v-exp-amd-ax7a200b` (`6abefa7`) |
-| **Intel / Altera** | Terasic DE25-Nano Rev. B (`A5EB013BB23BE4SCS`, Agilex 5) | hls4ml `oneAPI` + HLS IP Gen + Questa Starter (RTL G3) + Quartus Pro 26.1 + 易失 JTAG `.sof` + UART | [`exp-intel-de25nano`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-intel-de25nano) · `v-exp-intel-de25nano` |
-| **Gowin** | Sipeed Tang Mega 138K Dock (`GW5AST-LV138PG484AC1/I0` rev B, Arora-V) | 无商业 HLS 自研定点导出 & 参数化 SV 核 + XSim (RTL G3) + Gowin EDA (`gw_sh`) + 易失 SRAM JTAG `.fs` + UART | [`exp-gowin-tang138k`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-gowin-tang138k) · `v-exp-gowin-tang138k` |
+The workflow enforces a strict division of responsibilities: **the agent performs design-space exploration and failure-driven revision, whereas deterministic tools execute every build and issue every pass/fail verdict**. All workflow scripts run standalone from the command line without binding to a specific LLM or agent harness. Alongside the 22 modular Agent Skills and board profiles, this repository publishes the verified cross-vendor experimental tables (`experiments/`) covering 15 neural-network models across three physical FPGA platforms.
 
-> **与论文实验严格一致说明**：`main` 分支保留了全部三条线专有文件与各自冻结分支的**逐字节一致**（171 个 AMD 文件 + 54 个 Intel 文件 + 34 个 Gowin 文件），仅在 6 个跨厂商公共路由/接口文件（`ORDER.md`、`fpga-nn-deploy/SKILL.md`、`board-host-io/scripts/board_facts.py`、`board-host-io/scripts/make_host_board.py`、`scripts/line/run_workflow.py`、`scripts/line/workflow_verify.py`）上进行统一合并以实现三厂商共存。如需逐字节复现单条实验线，请直接检出对应的 `exp-*` 分支或 `v-exp-*` 标签；完整 SHA-256 映射记录在 [SOURCE-MANIFEST.json](SOURCE-MANIFEST.json)。
+[Workflow Architecture](#workflow-architecture--core-mechanisms) · [Platforms & Branches](#target-platforms--reproducibility-branches) · [Workflow Results](#workflow-evaluation) · [Experimental Data](#experimental-dataset--local-verification) · [Skills Catalog](#skills-catalog-22-agent-skills) · [Quick Start](#quick-start) · [Safety & Tests](#safety-discipline--offline-verification)
 
-## 技能目录（22 个 Skills）
+---
 
-### 跨厂商统一入口与通用工作流
+## Workflow Architecture & Core Mechanisms
 
-| Skill | 用途 |
+![Architecture of the agent-assisted cross-vendor FPGA deployment workflow](docs/figures/fig1_architecture.png)
+*Fig. 1 — Two-layer deployment architecture enforcing a hard acceptance boundary: the agent proposes and revises candidate configurations using deterministic tool feedback across four progressive verification stages (`G1–G4`), post-fit physical qualification checks (`WNS ≥ 0 ns`, capacity, DRC), volatile JTAG + UART board readback, and SHA-256-bound latency–DSP Pareto selection.*
+
+Three core mechanisms make the workflow auditable and reusable across heterogeneous EDA toolchains:
+
+1. **Staged verification and early candidate screening (C1):** Progressive deterministic gates — floating-point reference (`G1`) → independent fixed-point software (`G2`, where supported) → HLS/RTL simulation (`G3`) → physical implementation signoff → live-board UART readback (`G4`) — reject **64 / 175 (`36.6%`)** configured candidates before physical implementation, keep **0** detected upstream numerical failures from entering FPGA logic synthesis, and achieve **93 / 93 (`100%`)** live-board verification across signoff-qualified builds while localizing arithmetic defects in software without resynthesis.
+2. **Multi-candidate exploration and hardware-measured 2D Pareto selection (C2):** Rather than stopping at the first passing build or ranking via HLS estimates, the workflow pairs board-measured single-frame latency (on-chip 100 MHz cycle counter excluding UART transfer) with SHA-256-bound post-implementation native DSP utilization. Across **93** qualified builds spanning **45** model–board pairs, **74** implementations are non-dominated (`73` unique frontier coordinates), **all 45 / 45** reported selections lie on their measured Pareto frontiers, and tightening DSP caps shifts verified operating points across all three platforms.
+3. **Modular Agent Skills decoupling orchestration from vendor backends (C3):** Six vendor-agnostic workflow components (task contract, candidate management, elementwise numerical acceptance `|y − r| ≤ 0.001 + 0.001|r|`, failure feedback, Pareto sorting, and SHA-256 evidence manifests) sit above six pluggable platform adapters spanning AMD HLS, Intel oneAPI HLS, and RTL-based Gowin flows — delivering **45 / 45** timing-closed, board-verified model–board pairs while remaining portable across distinct agent stacks and natural-language prompts.
+
+---
+
+## Target Platforms & Reproducibility Branches
+
+The `main` branch unifies all three vendor skill lines while preserving exact per-vendor experiment snapshots on dedicated frozen branches and tags:
+
+| Vendor / Board | FPGA Device | Native Capacities (Logic / RAM / DSP) | Flow & G3 Simulation (100 MHz) | Board Latency Metric & Frozen Snapshot |
+| --- | --- | --- | --- | --- |
+| **AMD** · ALINX AX7A200B | Artix-7 `XC7A200T-2FBG484I` | 133,800 LUT6 · 365 BRAM36 · 740 DSP48E1 slices | `hls4ml` + Vitis HLS + Vivado; HLS C sim. (+ offline XSim RTL replay on 3 images) | Volatile `.bit`, max adapter latency · [`exp-amd-ax7a200b`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-amd-ax7a200b) · `v-exp-amd-ax7a200b` (`6abefa7`) |
+| **Intel** · Terasic DE25-Nano Rev. B | Agilex 5 `A5EB013BB23BE4SCS` | 46,800 ALMs · 358 M20K · 376 DSP blocks | `hls4ml` + oneAPI HLS + Quartus Prime Pro 26.1; Questa RTL | Volatile `.sof`, max adapter latency · [`exp-intel-de25nano`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-intel-de25nano) · `v-exp-intel-de25nano` |
+| **Gowin** · Sipeed Tang Mega 138K | Arora-V `GW5AST-LV138PG484AC1/I0` rev. B | 138,240 LUT4/ALU · 340 BSRAM · 298 18×18 DSP equiv. | Parameterized parallel RTL + Gowin EDA (`gw_sh`); XSim RTL | Volatile `.fs`, median engine latency (constant cycles) · [`exp-gowin-tang138k`](https://github.com/Cel5st1a/Agentic-FPGA-Skills/tree/exp-gowin-tang138k) · `v-exp-gowin-tang138k` |
+
+> **Byte-for-byte skill provenance:** On `main`, all **259 vendor-specific files** (171 AMD + 54 Intel + 34 Gowin) remain byte-identical to their frozen `exp-*` branches, with only **6 shared routing/interface files** merged so all three vendors coexist (`ORDER.md`, `fpga-nn-deploy/SKILL.md`, `board-host-io/scripts/board_facts.py`, `board-host-io/scripts/make_host_board.py`, `scripts/line/run_workflow.py`, `scripts/line/workflow_verify.py`). Full SHA-256 digests are recorded in [SOURCE-MANIFEST.json](SOURCE-MANIFEST.json). Check out `exp-*` or `v-exp-*` for byte-exact single-vendor reproduction.
+
+---
+
+## Workflow Evaluation
+
+Evaluation spans **15 canonical neural-network models** across complexity tiers `T0–T3` (`171` to `42,605` stored parameters; input/output dimensions `10–1,024` / `1–1,024` spanning MLPs, 1D/2D CNNs, quantized networks, and encoder/autoencoder topologies in Keras, QKeras, and QONNX, plus one separate Intel ONNX export). Standard G4 verification enforces `|y − r| ≤ 0.001 + 0.001|r|` (`Eq. 1`) with zero violations and nonnegative post-route setup slack at 100 MHz (`WNS ≥ 0`). All on-chip latency measurements exclude UART serial transfer.
+
+### 1. Inference Latency and Deployment Cost With vs. Without Agent Skills (`Exp. 1 · C3`)
+
+Pairing one skills-enabled run against one skills-disabled run per model and platform (`Codex CLI` + `GPT-6.2-sol`) evaluates the workflow's impact on both HLS-backed and RTL-backed ecosystems:
+
+| Platform | Lower Latency* (GM Ratio) | Median Ratio* [Range] | Total Time (h) | Mean Per-Model Time Ratio | Output Tokens (k) |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| **AMD** (Artix-7) | **15 / 15** (`8.26×`) | `8.55×` [`1.48–50.02×`] | `2.53 → 16.08` | `6.31×` | `340.6 → 656.9` (`+92.9%`) |
+| **Intel** (Agilex 5) | **14 / 15** (`3.26×`) | `2.86×` [`0.72–12.65×`] | `4.07 → 44.83` | `11.94×` | `412.3 → 410.5` (`−0.4%`) |
+| **Gowin** (Tang Mega 138K) | **12 / 15** (`1.76×`) | `2.25×` [`0.46–3.70×`] | `3.33 → 3.18` | `0.94×` | `409.0 → 160.1` (`−60.9%`) |
+
+*\*Latency ratio = Without-Skills ÷ With-Skills, prioritizing core-level architecture comparisons (AMD: handwritten RTL core vs. Vitis HLS kernel max; Intel: RTL core vs. G3 RTL-simulated core max; Gowin: 12 reported on-chip timings + 3 audited medians vs. measured engine medians). Substituting With-Skills board-adapter maxima against the same RTL baselines still yields `12/15` lower on AMD (GM `3.18×`) and `13/15` on Intel (GM `3.02×`).*
+
+- **HLS backends (AMD & Intel):** Enabling skills shifts implementation from bespoke RTL to `hls4ml`/HLS multi-candidate exploration (`30/30` final-batch candidates verified on board on both AMD and Intel vs. `16/30` AMD and `29/30` Intel without skills). In isolated 1-hour breakdown runs (`GPT-6.2-astra` on two CNN models), deterministic EDA synthesis, simulation, and verification account for **87.2%–88.2%** (AMD) and **75.4%–91.6%** (Intel) of total With-Skills runtime, whereas LLM reasoning accounts for only **7.2%–10.4%**.
+- **Same-backend RTL comparison (Gowin):** Reusing the parameterized parallel RTL engine cuts output tokens on **all 15 / 15 models** (`−43.3%` to `−74.5%`, `−60.9%` overall), lowers total runtime by `4.5%`, and improves latency on `12 / 15` models. In addition, **15 / 15** skills-enabled Gowin reports (vs. `0 / 15` disabled) import directly into the unified machine-readable schema, enabling post-delivery DSP-priority re-selection on **14 / 15 models without resynthesis**.
+
+![Paired deployment latency, deployment time ratio, and output token cost with and without Agent Skills](docs/figures/fig2_exp1_skills_ablation.png)
+*Fig. 2 (`experiments/paper_tables/Exp1_paired_performance_cost.csv`, `experiments/supplement/S1-S4/`): Single-frame latency pairs (a–c), per-model With/Without wall-clock time ratios (d), and total output token cost across all 15 models (e).*
+
+---
+
+### 2. Staged Verification & Early Screening (`Exp. 4A & 4C · C1`)
+
+Across all **45 model–board pairs** in the unified skills-enabled search cohort (`175` distinct configured candidates: `70` AMD, `58` Intel, `47` Gowin):
+
+- **Early screening before physical implementation:** **64 / 175 (`36.6%`)** candidates exit before Vivado/Quartus/Gowin EDA synthesis (`34/70` AMD, `16/58` Intel, `14/47` Gowin) — comprising `12` preflight/configuration guards, `38` G2 fixed-point rejections, `7` interface-generation stops, and `7` G3 simulation exits. **Zero** candidates with detected G2 or G3 numerical failures enter FPGA logic synthesis.
+- **Downstream qualification & 100% live-board pass rate:** Ten Intel candidates exit as screened-only siblings and `8` fail physical signoff (`2` Intel LAB capacity overflows, `6` post-route timing failures). All **93 / 93 (`100%`)** signoff-qualified builds (`32` AMD, `30` Intel, `31` Gowin) pass live-board G4 verification with **0 Eq. (1) violations across 1,503,968 scalar comparisons**.
+- **Software-level G2 fault localization without resynthesis (`Exp. 4C`):** Controlled 256-frame (`2,048`-output) G2 software replay on the Intel 8-output encoder separates hardware scheduling from arithmetic accuracy without invoking EDA synthesis: changing reuse factor (`RF 128 → 512`) or Softsign segmentation alone leaves all `13 / 2,048` violations unchanged (`max |Δ| = 2.81 × 10⁻³`), whereas switching uniform ELU bins to 4 piecewise segments cuts violations from `13 → 1` (`7 → 0` on the 4-output encoder) and pairing 4-segment ELU with an 8,192-entry Softsign table clears the final violation (`0 / 2,048`, `max |Δ| = 8.03 × 10⁻⁴`), matching all archived board integer codes bit-for-bit.
+
+![Staged candidate screening across 175 candidates and Intel G2 activation-LUT replay](docs/figures/fig3_exp4a_4c_screening.png)
+*Fig. 3 (`experiments/paper_tables/amd_15models_screening_funnel.csv`, `experiments/supplement/S5_4A/`, `S5_4C/`): Mutually exclusive first-affected-stage outcomes over all 175 configured candidates (a) and controlled G2 software replay isolating scheduling from activation-table edits (b).*
+
+---
+
+### 3. Hardware-Measured 2D Pareto Selection & DSP Caps (`Exp. 4A & 5B · C2`)
+
+Recomputing pairwise latency–DSP non-dominance over all **93** signoff-qualified, board-verified implementations across all **45** model–board pairs:
+
+| Metric | AMD | Intel | Gowin | Combined |
+| --- | ---: | ---: | ---: | ---: |
+| Model–board pairs | 15 | 15 | 15 | **45** |
+| Measured qualified builds | 32 | 30 | 31 | **93** |
+| Non-dominated frontier (unique coords) | 25 (25) | 20 (19) | 29 (29) | **74 (73)** |
+| Dominated builds pruned | 7 | 10 | 2 | **19** |
+| **Reported selections on frontier** | **15 / 15** | **15 / 15** | **15 / 15** | **45 / 45** |
+
+- **Constraint and priority switching (`Exp. 5B`):** Tightening natural-language DSP caps on the 64-sample CNN encoder (`≤ 120` AMD from `168` default, `≤ 24` Intel from `32`, `≤ 4` Gowin from `8`) produces **12 / 12** timing-closed, `0 / 1,024`-violation builds spanning distinct latency-first and DSP-first frontier choices:
+  - **AMD:** `77` DSP / `81.52 µs` (`−54.2%` DSP) or `53` DSP / `83.44 µs` (`−68.5%` DSP; both share a `13.30 µs` HLS kernel estimate that would miss the measured latency difference without board timing)
+  - **Intel:** `4` DSP / `116.35 µs` (`−87.5%` DSP) or `3` DSP / `179.72 µs` (`−90.6%` DSP; both reproduce all `1,024` default board outputs identically, with saving the final DSP adding `+63.37 µs`)
+  - **Gowin:** `4` DSP equiv. / `102.22 µs` (`−50.0%` DSP) or `2` DSP equiv. / `177.51 µs` (`−75.0%` DSP)
+
+![Hardware-measured 2D Pareto frontiers across 93 qualified builds and DSP-cap constraint switching](docs/figures/fig4_exp4a_5b_pareto.png)
+*Fig. 4 (`experiments/paper_tables/amd_15models_candidates_detail.csv`, `experiments/supplement/S5_4A/`, `S6/`): Illustrative measured latency–DSP Pareto frontiers across all three platforms (a–c) and bounded operating-point shifts under explicit DSP caps on the 64-sample CNN encoder (d–f).*
+
+---
+
+### 4. Cross-Platform Delivery, Cross-Agent & Prompt Reusability (`Exp. 2, 3 & 5A · C3`)
+
+#### Full-Suite Cross-Platform Delivery (`Exp. 2` at 100 MHz)
+
+| Platform | Pass (G4 & WNS) | Post-Route WNS (ns) | Logic (%) | RAM (%) | DSP (%) | Board Latency Median [Range] (µs) | Verified Frames / Scalars |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **AMD** (Artix-7) | **15 / 15** | `+0.003` – `+0.771` | `5.7–67.7` | `2.2–45.5` | `1.2–72.7` | `47.48` [`0.12–848.65`] | `18,006` / `338,236` |
+| **Intel** (Agilex 5) | **15 / 15** | `+0.398` – `+4.506` | `12.9–94.1` | `12.3–57.0` | `0.3–36.2` | `72.04` [`0.51–2,265.32`] | `2,904` / `247,468` |
+| **Gowin** (138K) | **15 / 15** | `+0.004` – `+2.323` | `1.2–2.6` | `6.5–34.4` | `0.8–4.2` | `64.53` [`1.41–2,219.33`] | `3,528` / `251,368` |
+| **Canonical Total** | **45 / 45** | **All ≥ 0** | — | — | — | — | **`24,438` / `837,072`** |
+| Intel ONNX (extra)* | `1 / 1` | `+2.579` | `72.0` | `53.6` | `39.4` | `2.76` | `100` / `500` |
+
+*\*Separate ONNX export of the three-hidden-layer MLP (148 DSP blocks). Zero Eq. (1) violations across all listed scalar comparisons. Supplemental provenance audits confirm constant Gowin board = RTL + 3 cycles across all 3,528 frames, 65,536/65,536 bit-exact offline XSim RTL replay on 3 AMD images, and 16/16 Intel `.sof` SHA-256 build/programming linkage.*
+
+#### Cross-Agent & Cross-Prompt Portability (`Exp. 3 & 5A` on Single-Hidden-Layer MLP)
+
+| Platform (`Codex CLI` / `DeepSeek Harness`) | Board Latency (µs) | Native DSP | Post-Route WNS (ns) | Session Time (min) | Output Tokens (k) | Workflow Verdict |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **AMD** (Artix-7)* | `0.11` / `0.11` | `176` / `176` | `+0.131` / `+0.114` | `36.5` / `48.4` | `38.3` / `130.0` | `PARTIAL` / `PASS` |
+| **Intel** (Agilex 5) | `0.29` / `0.16` | `176` / `138` | `+3.479` / `+2.413` | `29.8` / `57.6` | `20.1` / `58.9` | `PASS` / `PASS` |
+| **Gowin** (Tang Mega 138K) | `1.41` / `1.41` | `8` / `8` | `+0.835` / `+0.835` | `6.2` / `7.7` | `8.7` / `29.2` | `PASS` / `PASS` |
+
+*\*Both stacks (`Codex CLI + GPT-6.2-sol` and `DeepSeek Harness + DeepSeek V4.1 Flash`) achieved `3/3` hardware numerical + 100 MHz setup passes (0 violations across 1,536 scalars); AMD G2 sigmoid reference coverage was unavailable in both stacks (`Codex` recorded `PARTIAL`; `DeepSeek` treated it as diagnostic `PASS` and excluded a third candidate failing timing at `−1.357 ns`).*
+
+- Across **3 prompt styles** (standard Chinese, English, informal Chinese) in Experiment 5A, all **9 / 9** selected builds satisfied numerical tolerance (`max |Δ| = 9.42 × 10⁻⁴`) and 100 MHz setup timing (`+0.131` to `+3.479 ns`). Intel (`0.29 µs` / `176` DSP) and Gowin (`1.41 µs` / `8` DSP) selections remained invariant across all three prompts, while AMD adapted to numerical repair (`8,192`-entry sigmoid LUT in English) and the balanced speed–resource request (`103` DSP / `0.31 µs` in informal Chinese).
+
+![Cross-agent stack and cross-prompt selection on the single-hidden-layer MLP across three boards](docs/figures/fig5_sec45_reusability.png)
+*Fig. 5 (`experiments/paper_tables/exp3_cross_agent_consolidated.csv`, `exp5a_prompt_robustness_consolidated.csv`): Operating-point selections across `Codex CLI` prompt variants and `DeepSeek Harness` on the 10–32–1 MLP at 100 MHz.*
+
+---
+
+### Scope and Limitations
+
+- **Evaluation boundaries:** Benchmarks cover 15 models (`171–42,605` stored parameters) across three boards at 100 MHz (minimum post-route `WNS` of `+0.003 ns` on AMD and `+0.004 ns` on Gowin). In Experiment 1, enabling skills on AMD and Intel shifts the backend from handwritten RTL to `hls4ml`/HLS, and historical sessions varied in time budgets and prior-record access. Experiment 3 changes client harness and LLM jointly, and Experiment 5A uses single-trial prompt runs.
+- **Measurement boundaries:** Native resource units and platform-specific latency endpoints (adapter maximum on AMD/Intel vs. constant engine median on Gowin) prohibit cross-vendor hardware rankings. Framed UART readback excludes serial transfer and verifies single-frame numerical execution rather than sustained streaming throughput, backpressure, power/thermal margins, or radiation tolerance.
+
+---
+
+## Experimental Dataset & Local Verification
+
+The [`experiments/`](experiments/README.md) directory ships both the consolidated tables backing Figs. 2–5 (`experiments/paper_tables/`) and the full workflow measurement supplement (`experiments/supplement/`, Tables S1–S6 and S8):
+
+| Path | Contents |
 | --- | --- |
-| [fpga-nn-deploy](fpga-nn-deploy/SKILL.md) | 跨厂商统一部署入口（AX7A200B / DE25-Nano Rev. B / TangMega138K） |
-| [workflow-manager](workflow-manager/SKILL.md) | Odatix 4.0.0 多候选批处理、G1–G4 四级数值对比、实测帕累托选优与 `--finalize` 独立审核 |
-| [board-host-io](board-host-io/SKILL.md) | 参数化 UART 主机通路、布线后端口审计、易失 JTAG 下载（Vivado / Quartus / Gowin）与实板逐样本校验 |
-| [workflow-memory](workflow-memory/SKILL.md) | 记录和查询经实板签核的部署配置 |
-| [fpga-env-audit](fpga-env-audit/SKILL.md) | 检查开发环境与工具链 |
-| [compatibility-checker](compatibility-checker/SKILL.md) | 检查版本兼容性 |
-| [reuse-factor-resource-tuning](reuse-factor-resource-tuning/SKILL.md) | 分析逐层 reuse factor 与资源开销 |
-| [resource-estimator](resource-estimator/SKILL.md) | 分析资源使用 |
-| [timing-closure-debugger](timing-closure-debugger/SKILL.md) | 定位时序问题 |
-| [log-analyzer](log-analyzer/SKILL.md) | 分析工具日志与效率指标 |
-| [bitstream-package](bitstream-package/SKILL.md) | 打包构建产物与证据 |
+| [`experiments/paper_tables/`](experiments/README.md#consolidated-workflow-tables) | Consolidated audit CSVs backing Figs. 2–5: `Exp1_paired_performance_cost.csv`, `Selection_by_task.csv`, `Gowin_Exp1_report_reuse.csv`, `Gowin_Exp1_reconciliation.csv`, `amd_15models_screening_funnel.csv`, `amd_15models_candidates_detail.csv`, `exp2_45models_consolidated.csv`, `exp3_cross_agent_consolidated.csv`, `exp5a_prompt_robustness_consolidated.csv` |
+| [`experiments/supplement/S1-S4/`](experiments/supplement/S1-S4/data/README.md) | Per-board 100 MHz deployment tables (`tableS1_AMD.csv`, `tableS2_Intel.csv`, `tableS3_Gowin.csv`), historical & 1-hour paired runs (`tableS4a–c`), `manifest.json`, and `generate.py` |
+| [`experiments/supplement/S5_4A/`](experiments/supplement/S5_4A/tableS5_4a_notes.md) | Candidate screening funnel (`tableS5_4a_funnel.csv`) and latency–DSP Pareto pools (`tableS5_4a_candidates.csv`) |
+| [`experiments/supplement/S5_4C/`](experiments/supplement/S5_4C/tableS5_4c_notes.md) | Intel HLS/UART implementation changes (`tableS5_4c_implementation.csv`) and G2 activation-LUT replay (`tableS5_4c_replay.csv`, transitions, midpoint control) |
+| [`experiments/supplement/S6/`](experiments/supplement/S6/tableS6_notes.md) | Prompt wording variants (`tableS6_prompts.csv`), DSP-limit sweeps (`tableS6_dsp.csv`), spread checks, and screening records |
+| [`experiments/supplement/S8/`](experiments/supplement/S8/tableS8_notes.md) | Cross-agent configuration runs (`tableS8_agent_configurations.csv`) and additional AMD checks (`tableS8_amd_checks.csv`) |
 
-### AMD / Xilinx（AX7A200B）专用技能
+Verify every file digest against `experiments/SHA256SUMS` and recompute the S4 paired statistics locally (Python 3.10+, standard library only):
 
-| Skill | 用途 |
+```bash
+python experiments/verify.py
+```
+
+Trained model weights, compiled bitstreams, full vendor logs, proprietary EDA tools, and licenses are excluded.
+
+---
+
+## Skills Catalog (22 Agent Skills)
+
+### Cross-Vendor Core & Workflow (11)
+
+| Skill | Purpose |
 | --- | --- |
-| [tensorflow-to-fpga](tensorflow-to-fpga/SKILL.md) | 选择 TensorFlow/Keras 部署路径（Xilinx 历史指南） |
-| [pytorch-to-fpga](pytorch-to-fpga/SKILL.md) | 选择 PyTorch/ONNX 部署路径（Xilinx 历史指南） |
-| [hls4ml-convert](hls4ml-convert/SKILL.md) | 转换模型并生成 Vitis/Vivado HLS 工程（含 S15-opt4 流式池化与高复用修复） |
-| [vitis-build-agent](vitis-build-agent/SKILL.md) | 执行 Vitis HLS 仿真与综合 |
-| [vivado-manager](vivado-manager/SKILL.md) | 生成板级包装、仿真、综合、实现和 `.bit` 位流 |
-| [zynq-deploy](zynq-deploy/SKILL.md) | Zynq 部署背景材料 |
+| [fpga-nn-deploy](fpga-nn-deploy/SKILL.md) | Unified cross-vendor deployment entrypoint (`AX7A200B` / `DE25-Nano Rev. B` / `TangMega138K`) |
+| [workflow-manager](workflow-manager/SKILL.md) | Odatix 4.0.0 multi-candidate batch screening, G1–G4 comparison, measured Pareto selection & `--finalize` audit |
+| [board-host-io](board-host-io/SKILL.md) | Parameterized UART host transport, post-route port auditing, volatile JTAG programming & per-sample board readback |
+| [workflow-memory](workflow-memory/SKILL.md) | Recording and querying board-signed deployment configurations |
+| [fpga-env-audit](fpga-env-audit/SKILL.md) | Auditing local Python, simulator, and vendor EDA toolchains |
+| [compatibility-checker](compatibility-checker/SKILL.md) | Checking framework, `hls4ml`, and EDA version compatibility |
+| [reuse-factor-resource-tuning](reuse-factor-resource-tuning/SKILL.md) | Per-layer reuse-factor planning and resource trade-off analysis |
+| [resource-estimator](resource-estimator/SKILL.md) | Analyzing logic, DSP, and on-chip RAM utilization |
+| [timing-closure-debugger](timing-closure-debugger/SKILL.md) | Diagnosing setup/hold timing violations and critical paths |
+| [log-analyzer](log-analyzer/SKILL.md) | Extracting tool logs, build failures, and efficiency metrics |
+| [bitstream-package](bitstream-package/SKILL.md) | Packaging deployment artifacts and verification evidence |
 
-### Intel / Altera（DE25-Nano Rev. B）专用技能
+### AMD / Xilinx — AX7A200B (6)
 
-| Skill | 用途 |
+| Skill | Purpose |
 | --- | --- |
-| [altera-hls-convert](altera-hls-convert/SKILL.md) | hls4ml `oneAPI` 转换、oneAPI 兼容性自动补丁（宽 Dense / Conv / 空间算子 / ELU & Softsign 有界 LUT / PO2）、独立 G2 与 `wrapper.json` |
-| [questa-sim](questa-sim/SKILL.md) | Questa Starter 2025.3 多路并行 RTL 仿真（G3）、逐位对拍 G2 与双次重复稳定性检查 |
-| [quartus-manager](quartus-manager/SKILL.md) | Quartus Prime Pro 26.1 板级封装（含宽标量流 M20K BRAM 串口封装）、100 MHz 时序/引脚/资源签核 |
+| [hls4ml-convert](hls4ml-convert/SKILL.md) | Model conversion to Vitis/Vivado HLS (including S15-opt4 streaming pooling and high-reuse fixes) |
+| [vitis-build-agent](vitis-build-agent/SKILL.md) | Running Vitis HLS C simulation and synthesis stages |
+| [vivado-manager](vivado-manager/SKILL.md) | Board wrapper generation, simulation, synthesis, implementation, and `.bit` generation |
+| [tensorflow-to-fpga](tensorflow-to-fpga/SKILL.md) | TensorFlow/Keras deployment path selection (Xilinx reference guide) |
+| [pytorch-to-fpga](pytorch-to-fpga/SKILL.md) | PyTorch/ONNX deployment path selection (Xilinx reference guide) |
+| [zynq-deploy](zynq-deploy/SKILL.md) | Background guidance for Zynq-based deployments |
 
-### Gowin（TangMega138K）专用技能
+### Intel / Altera — DE25-Nano Rev. B (3)
 
-| Skill | 用途 |
+| Skill | Purpose |
 | --- | --- |
-| [gowin-convert](gowin-convert/SKILL.md) | 无商业 HLS 路线：Keras 2/3、QKeras、ONNX/QONNX 定点导出、参数化多 MAC 通道 SystemVerilog 核与 G1/G2/G3（XSim RTL）门禁 |
-| [gowin-manager](gowin-manager/SKILL.md) | 50→100 MHz Gowin PLL + 100 MHz 下降沿 `LOCK` 四级同步复位封装、CST/SDC、`gw_sh` 构建与 Setup/Hold/Removal/Recovery 签核 |
+| [altera-hls-convert](altera-hls-convert/SKILL.md) | `hls4ml` `oneAPI` conversion, automated compatibility patches (wide Dense/Conv, spatial ops, bounded ELU/Softsign LUTs), independent G2 & `wrapper.json` |
+| [questa-sim](questa-sim/SKILL.md) | Questa Starter 2025.3 parallel RTL simulation (G3), bit-exact G2 comparison & dual-run stability checks |
+| [quartus-manager](quartus-manager/SKILL.md) | Quartus Prime Pro 26.1 board integration (including M20K BRAM UART buffering) and 100 MHz timing/pin/resource signoff |
 
-`board-profiles/`（`AX7A200B`、`DE25Nano`、`TangMega138K`、`NexysVideo`）、`scripts/line/`、`docs/` 与 `tests/` 为公共依赖与测试，不计入 22 个 Skills。
+### Gowin — Tang Mega 138K (2)
 
-## 使用
+| Skill | Purpose |
+| --- | --- |
+| [gowin-convert](gowin-convert/SKILL.md) | Commercial-HLS-free fixed-point export (Keras 2/3, QKeras, ONNX/QONNX), parameterized multi-lane SystemVerilog kernel & G1/G2/G3 (XSim RTL) gates |
+| [gowin-manager](gowin-manager/SKILL.md) | 50→100 MHz Gowin PLL + 4-stage synchronized reset wrapper, CST/SDC constraints, `gw_sh` build & Setup/Hold/Removal/Recovery signoff |
+
+Shared dependencies outside the 22 skills live in `board-profiles/` (`AX7A200B`, `DE25Nano`, `TangMega138K`, `NexysVideo`), `scripts/line/`, `docs/`, and `tests/`.
+
+---
+
+## Quick Start
 
 ```powershell
 git clone https://github.com/Cel5st1a/Agentic-FPGA-Skills.git
 cd Agentic-FPGA-Skills
 
-# 查看统一工作流入口（自动按 runtime eda_vendor 或 --backend 路由至 vivado / altera / gowin）
+# Inspect the unified workflow entrypoints (auto-routes to vivado / altera / gowin via runtime eda_vendor or --backend)
 python scripts/line/run_workflow.py --help
 python scripts/line/prepare_task.py --help
 python scripts/line/run_gowin_workflow.py --help
+
+# Verify all experimental tables and recompute S4 paired statistics locally
+python experiments/verify.py
 ```
 
-先阅读 [fpga-nn-deploy/SKILL.md](fpga-nn-deploy/SKILL.md) 与 [ORDER.md](ORDER.md)，按目标板卡选择路由。为 Agent 配置技能时，应保留整个仓库目录结构（脚本通过相对路径引用共享模块与板卡档案）。
+Read [fpga-nn-deploy/SKILL.md](fpga-nn-deploy/SKILL.md) and [ORDER.md](ORDER.md) first to select the target board route. Preserve the full repository directory layout when configuring an agent harness because scripts import shared modules and board profiles via relative paths. Configure your local Python environment, `Odatix 4.0.0`, vendor EDA installation, and sanitized runtime JSON template before launching builds, and independently verify your physical board revision, pinout, JTAG cable, and UART port prior to programming.
 
-本仓库**不包含**专有 EDA 工具（Vivado/Vitis、Quartus Prime Pro/HLS IP Gen/Questa、Gowin EDA/Programmer）、许可证文件、训练模型权重、板卡官方手册或历史运行日志。使用前需按本机环境配置对应的 Python、Odatix 4.0.0 与 runtime JSON，并在上板前独立核验目标板卡的真实硬件版本、引脚、JTAG 与 UART 身份。
+---
 
-## 核心安全与验证纪律
+## Safety Discipline & Offline Verification
 
-- **仅易失 JTAG 下载**：严格仅允许易失配置（`.bit` / `.sof` / `.fs` SRAM `operation_index=2`），禁止写板载 Flash；下载前校验当前运行产物 SHA-256。
-- **四级验证闭环与早停门禁**：通过 G1（原浮点）→ G2（独立定点参考）→ G3（仿真）→ G4（实板串口逐样本实测）逐级验证；G2/G3 不达标候选在综合前早停拦截。
-- **不伪造硬件证据**：工具退出码、仿真、fixture 或历史位流本身不构成硬件验证通过；缺失测量保持 `null` / `unknown`，每次独立尝试写入全新输出目录。
-- **零密钥与脱敏公开**：已排除本机历史 `workflow-memory/examples/*.json` 及未使用的本机/服务器草稿 `runtime-altera-{server,bench}.json`；`board-profiles/DE25Nano/runtime-altera-local.json` 与历史笔记已脱敏为占位符模板。
+- **Volatile JTAG only:** Restricts configuration strictly to volatile FPGA SRAM programming (`.bit` / `.sof` / `.fs` with `operation_index=2`), prohibits onboard Flash writes, and checks current-run artifact SHA-256 digests prior to programming.
+- **Fail-closed G1–G4 gating:** Progresses strictly from floating-point reference (`G1`) → independent fixed-point reference (`G2`, where supported) → simulation (`G3`) → physical signoff → live UART readback (`G4`); failing candidates exit before place-and-route.
+- **No fabricated hardware evidence:** Tool exit codes, simulations, fixtures, or prior bitstreams never substitute for current-run hardware verification; missing measurements stay `null` / `unknown`, and every attempt writes to a fresh directory.
+- **Sanitized public release:** Excludes local credentials, licenses, host-specific bench files (`runtime-altera-{server,bench}.json`), and historical memory snapshots (`workflow-memory/examples/*.json`).
 
-## 离线软件测试
+### Offline Software Test Suite
 
 ```powershell
 python -m pip install pytest PyYAML numpy
 python -m pytest board-host-io/tests/test_board_facts_altera.py board-host-io/tests/test_make_host_board_generic.py board-host-io/tests/test_host_geometry.py board-host-io/tests/test_protocol_geometry.py board-host-io/tests/test_attempt_persistence.py board-host-io/tests/test_cycle_metrics.py tests/test_bringup_line.py tests/test_rom_package_board.py tests/test_questa_sim.py tests/test_gowin_manager.py tests/test_gowin_board_and_program.py tests/test_gowin_workflow.py tests/test_odatix_batch.py tests/test_complete_workflow.py tests/test_workflow_audit.py tests/test_hls_scan.py tests/test_gate_feedback.py tests/test_uart_entry.py reuse-factor-resource-tuning/scripts/test_tune_reuse_factor.py -k "not runtime_agree and not unapproved_inputs and not scan_only and not scan_timeout and not sram_program and not download_stops and not g2_stops and not native_odatix_pareto" -q
 ```
 
-完整测试结果、依赖边界与检查记录见 [VALIDATION.md](VALIDATION.md)。软件测试不代表硬件实板验证。
+Full test logs, file provenance checks, and dependency boundaries are documented in [VALIDATION.md](VALIDATION.md). Offline software tests do not substitute for physical board verification.
 
-## 许可证
+---
 
-原创代码与文档采用 [MIT License](LICENSE)。第三方代码与工具许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+## License
+
+Original code and documentation are released under the [MIT License](LICENSE). Third-party software and tool license notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

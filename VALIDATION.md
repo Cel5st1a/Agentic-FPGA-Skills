@@ -26,3 +26,19 @@ python -m pytest board-host-io/tests/test_board_facts_altera.py board-host-io/te
 ## External dependencies not bundled in this snapshot
 
 Other test files in `tests/` and `board-host-io/tests/` depend on workspace-external assets not distributed in this skills-only repository (frozen `starter-models/`, `models/`, `templates/`, `runtime-gowin.json`, `RDTM-EXPERIMENT-PLAYBOOK.zh-CN.md`, historical AMD run archives, `g++`, or vendor EDA simulators such as XSim/Questa). No new EDA build, JTAG programming, or live-board experiment was executed during this GitHub publication step; software tests do not substitute for hardware verification.
+
+---
+
+## Documentation & Workflow Experimental Dataset Update (2026-12-23)
+
+Added the English project overview in `README.md`, five workflow figures in `docs/figures/` (`fig1_architecture.png` through `fig5_sec45_reusability.png`), and the cross-vendor workflow experimental dataset in `experiments/` (`9` consolidated CSV tables in `experiments/paper_tables/`, `33` supplement records/scripts in `experiments/supplement/{S1-S4,S5_4A,S5_4C,S6,S8}/`, `experiments/README.md`, `experiments/verify.py`, and `experiments/SHA256SUMS`). All **265 / 265** source files tracked in `SOURCE-MANIFEST.json` and all three frozen vendor branches/tags (`exp-*` / `v-exp-*`) remain byte-identical to `v2026.12-3vendor`.
+
+### Checks run after update
+
+- `python experiments/verify.py`: **Verified 44 entries in `experiments/SHA256SUMS`** and **Verified six CSV digests and all summary checks, including eleven S4c rows** (`exit 0`, Python 3.13 and Python 3.10.11).
+- `ruff check experiments/verify.py`: **0 findings** (`All checks passed!`).
+- Combined 3-vendor standalone pytest suite (Windows, Python 3.10.11, pytest 9.2.0): **194 passed, 2 skipped, 18 deselected** (`exit 0`).
+- `SOURCE-MANIFEST.json` byte-for-byte immutability check: **265 / 265 files unchanged** (`0` diffs).
+- Markdown link, anchor, and image path audit across `README.md`, `VALIDATION.md`, and all `experiments/**/*.md` (`8` files): **0 broken links, anchors, or image paths**.
+- Secret / PII / internal-IP hygiene scan across `README.md`, `VALIDATION.md`, and all `experiments/` files: **0 secret, username, or RFC1918 IP matches**.
+

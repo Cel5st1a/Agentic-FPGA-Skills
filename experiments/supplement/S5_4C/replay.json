@@ -1,0 +1,742 @@
+{
+  "method": "Independent integer reconstruction using hashed inputs, weights and compact-serialized original Python references. All coordinates are zero-based.",
+  "i3_source_sha256": "bb0c11713a0de22f05d6e636be18274be24524bd6f45442a892a0d2d2097ec66",
+  "matched_cell_digests": 21,
+  "archive_limit": "The 6,144 matches at four Wave 2 endpoints are reported by I3. Direct array comparison here uses separately delivered Exp. 1 codes with identical output digests at the two tuned endpoints.",
+  "reported_archive_parity": [
+    {
+      "model": "fullkit_ours_encoder",
+      "config": "baseline",
+      "matched": 1024,
+      "compared": 1024,
+      "mismatches": 0
+    },
+    {
+      "model": "fullkit_ours_encoder",
+      "config": "tuned",
+      "matched": 1024,
+      "compared": 1024,
+      "mismatches": 0
+    },
+    {
+      "model": "fullkit_pure_ae_encoder",
+      "config": "baseline",
+      "matched": 2048,
+      "compared": 2048,
+      "mismatches": 0
+    },
+    {
+      "model": "fullkit_pure_ae_encoder",
+      "config": "tuned",
+      "matched": 2048,
+      "compared": 2048,
+      "mismatches": 0
+    }
+  ],
+  "four_output": {
+    "cells": {
+      "baseline/wave2_before_v1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 7,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            16,
+            3
+          ],
+          [
+            19,
+            1
+          ],
+          [
+            77,
+            1
+          ],
+          [
+            160,
+            3
+          ],
+          [
+            163,
+            1
+          ],
+          [
+            163,
+            3
+          ],
+          [
+            190,
+            0
+          ]
+        ]
+      },
+      "baseline/wave2_after_v2": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": []
+      },
+      "baseline/stock_1.3.1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1020,
+        "violations_on_defined_values": 898,
+        "undefined": [
+          {
+            "frame": 189,
+            "layer": "encoder_activation_0",
+            "position": 1029,
+            "input_code": -6189437875497,
+            "input_scale": 68719476736,
+            "raw_index": 46114,
+            "signed_index": -19422,
+            "table_size": 4096
+          }
+        ]
+      },
+      "baseline/elu_segmented_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": []
+      },
+      "baseline/softsign_5seg_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 7,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            16,
+            3
+          ],
+          [
+            19,
+            1
+          ],
+          [
+            77,
+            1
+          ],
+          [
+            160,
+            3
+          ],
+          [
+            163,
+            1
+          ],
+          [
+            163,
+            3
+          ],
+          [
+            190,
+            0
+          ]
+        ]
+      },
+      "tuned/wave2_before_v1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 7,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            16,
+            3
+          ],
+          [
+            19,
+            1
+          ],
+          [
+            77,
+            1
+          ],
+          [
+            160,
+            3
+          ],
+          [
+            163,
+            1
+          ],
+          [
+            163,
+            3
+          ],
+          [
+            190,
+            0
+          ]
+        ]
+      },
+      "tuned/wave2_after_v2": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": []
+      },
+      "tuned/stock_1.3.1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1020,
+        "violations_on_defined_values": 898,
+        "undefined": [
+          {
+            "frame": 189,
+            "layer": "encoder_activation_0",
+            "position": 1029,
+            "input_code": -6189437875497,
+            "input_scale": 68719476736,
+            "raw_index": 46114,
+            "signed_index": -19422,
+            "table_size": 4096
+          }
+        ]
+      },
+      "tuned/elu_segmented_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": []
+      },
+      "tuned/softsign_5seg_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 1024,
+        "violations_on_defined_values": 7,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            16,
+            3
+          ],
+          [
+            19,
+            1
+          ],
+          [
+            77,
+            1
+          ],
+          [
+            160,
+            3
+          ],
+          [
+            163,
+            1
+          ],
+          [
+            163,
+            3
+          ],
+          [
+            190,
+            0
+          ]
+        ]
+      }
+    },
+    "archived_exp1_tuned_code_matches": 1024,
+    "interaction": 0,
+    "original_baseline_exceptions_remaining": [],
+    "previous_segmentation_tuned_recovered": [],
+    "previous_segmentation_tuned_new": []
+  },
+  "eight_output": {
+    "cells": {
+      "baseline/wave2_before_v1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 13,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            1,
+            4
+          ],
+          [
+            18,
+            6
+          ],
+          [
+            19,
+            6
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            28,
+            6
+          ],
+          [
+            57,
+            6
+          ],
+          [
+            75,
+            6
+          ],
+          [
+            80,
+            6
+          ],
+          [
+            84,
+            6
+          ],
+          [
+            115,
+            6
+          ],
+          [
+            188,
+            2
+          ],
+          [
+            242,
+            1
+          ],
+          [
+            242,
+            4
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1101,
+          "value": 0.0167999267578125,
+          "error": 0.001978151500225067
+        }
+      },
+      "baseline/wave2_after_v2": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 1,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            188,
+            2
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1162,
+          "value": 0.017730712890625,
+          "error": 0.0010473653674125671
+        }
+      },
+      "baseline/stock_1.3.1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2024,
+        "violations_on_defined_values": 1945,
+        "undefined": [
+          {
+            "frame": 188,
+            "layer": "encoder_activation_0",
+            "position": 1011,
+            "input_code": -4971778782374,
+            "input_scale": 68719476736,
+            "raw_index": 37042,
+            "signed_index": -28494,
+            "table_size": 4096
+          },
+          {
+            "frame": 189,
+            "layer": "encoder_activation_0",
+            "position": 1011,
+            "input_code": -5406137843812,
+            "input_scale": 68719476736,
+            "raw_index": 40278,
+            "signed_index": -25258,
+            "table_size": 4096
+          },
+          {
+            "frame": 190,
+            "layer": "encoder_activation_0",
+            "position": 1019,
+            "input_code": -5417045655540,
+            "input_scale": 68719476736,
+            "raw_index": 40360,
+            "signed_index": -25176,
+            "table_size": 4096
+          }
+        ]
+      },
+      "baseline/elu_segmented_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 1,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            188,
+            2
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1162,
+          "value": 0.017730712890625,
+          "error": 0.0010473653674125671
+        }
+      },
+      "baseline/softsign_5seg_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 13,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            1,
+            4
+          ],
+          [
+            18,
+            6
+          ],
+          [
+            19,
+            6
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            28,
+            6
+          ],
+          [
+            57,
+            6
+          ],
+          [
+            75,
+            6
+          ],
+          [
+            80,
+            6
+          ],
+          [
+            84,
+            6
+          ],
+          [
+            115,
+            6
+          ],
+          [
+            188,
+            2
+          ],
+          [
+            242,
+            1
+          ],
+          [
+            242,
+            4
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1101,
+          "value": 0.0167999267578125,
+          "error": 0.001978151500225067
+        }
+      },
+      "tuned/wave2_before_v1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 13,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            17,
+            6
+          ],
+          [
+            18,
+            6
+          ],
+          [
+            19,
+            6
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            57,
+            6
+          ],
+          [
+            75,
+            6
+          ],
+          [
+            80,
+            6
+          ],
+          [
+            84,
+            6
+          ],
+          [
+            115,
+            6
+          ],
+          [
+            188,
+            2
+          ],
+          [
+            242,
+            1
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1116,
+          "value": 0.01702880859375,
+          "error": 0.0017492696642875671
+        }
+      },
+      "tuned/wave2_after_v2": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": [],
+        "frame188_output2": {
+          "code": 1178,
+          "value": 0.017974853515625,
+          "error": 0.0008032247424125671
+        }
+      },
+      "tuned/stock_1.3.1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2024,
+        "violations_on_defined_values": 1947,
+        "undefined": [
+          {
+            "frame": 188,
+            "layer": "encoder_activation_0",
+            "position": 1011,
+            "input_code": -4971778782374,
+            "input_scale": 68719476736,
+            "raw_index": 37042,
+            "signed_index": -28494,
+            "table_size": 4096
+          },
+          {
+            "frame": 189,
+            "layer": "encoder_activation_0",
+            "position": 1011,
+            "input_code": -5406137843812,
+            "input_scale": 68719476736,
+            "raw_index": 40278,
+            "signed_index": -25258,
+            "table_size": 4096
+          },
+          {
+            "frame": 190,
+            "layer": "encoder_activation_0",
+            "position": 1019,
+            "input_code": -5417045655540,
+            "input_scale": 68719476736,
+            "raw_index": 40360,
+            "signed_index": -25176,
+            "table_size": 4096
+          }
+        ]
+      },
+      "tuned/elu_segmented_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 0,
+        "undefined": [],
+        "violating_coordinates": [],
+        "frame188_output2": {
+          "code": 1178,
+          "value": 0.017974853515625,
+          "error": 0.0008032247424125671
+        }
+      },
+      "tuned/softsign_5seg_only": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 13,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            6
+          ],
+          [
+            17,
+            6
+          ],
+          [
+            18,
+            6
+          ],
+          [
+            19,
+            6
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            57,
+            6
+          ],
+          [
+            75,
+            6
+          ],
+          [
+            80,
+            6
+          ],
+          [
+            84,
+            6
+          ],
+          [
+            115,
+            6
+          ],
+          [
+            188,
+            2
+          ],
+          [
+            242,
+            1
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1116,
+          "value": 0.01702880859375,
+          "error": 0.0017492696642875671
+        }
+      },
+      "rf_only/wave2_before_v1": {
+        "archive_digest_and_metrics_equal": true,
+        "defined_values": 2048,
+        "violations_on_defined_values": 13,
+        "undefined": [],
+        "violating_coordinates": [
+          [
+            1,
+            4
+          ],
+          [
+            18,
+            6
+          ],
+          [
+            19,
+            6
+          ],
+          [
+            21,
+            6
+          ],
+          [
+            28,
+            6
+          ],
+          [
+            57,
+            6
+          ],
+          [
+            75,
+            6
+          ],
+          [
+            80,
+            6
+          ],
+          [
+            84,
+            6
+          ],
+          [
+            115,
+            6
+          ],
+          [
+            188,
+            2
+          ],
+          [
+            242,
+            1
+          ],
+          [
+            242,
+            4
+          ]
+        ],
+        "frame188_output2": {
+          "code": 1101,
+          "value": 0.0167999267578125,
+          "error": 0.001978151500225067
+        }
+      }
+    },
+    "archived_exp1_tuned_code_matches": 2048,
+    "interaction": -1,
+    "original_baseline_exceptions_remaining": [
+      [
+        188,
+        2
+      ]
+    ],
+    "previous_segmentation_tuned_recovered": [
+      [
+        28,
+        6
+      ],
+      [
+        242,
+        4
+      ]
+    ],
+    "previous_segmentation_tuned_new": [
+      [
+        3,
+        6
+      ],
+      [
+        17,
+        6
+      ]
+    ],
+    "frame188_output2_reference": 0.018778078258037567,
+    "frame188_output2_tolerance": 0.0010187780782580376
+  }
+}

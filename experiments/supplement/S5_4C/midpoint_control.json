@@ -1,0 +1,54 @@
+[
+  {
+    "outputs": 4,
+    "configuration": "baseline",
+    "defined_values": 1020,
+    "excluded_zero_based_frames": [
+      189
+    ],
+    "left_edge_violations": 898,
+    "centre_violations": 7,
+    "left_digest": "414c1b36cb5c0b0b49ab20419bd7ca297e338a3145f8db079c8a7195aa0c0db2",
+    "centre_digest": "ad60a3c51985ae3ee888b5b278ddc421bc05d8af719bc351422d00a027d7c1cb"
+  },
+  {
+    "outputs": 4,
+    "configuration": "tuned",
+    "defined_values": 1020,
+    "excluded_zero_based_frames": [
+      189
+    ],
+    "left_edge_violations": 898,
+    "centre_violations": 7,
+    "left_digest": "414c1b36cb5c0b0b49ab20419bd7ca297e338a3145f8db079c8a7195aa0c0db2",
+    "centre_digest": "ad60a3c51985ae3ee888b5b278ddc421bc05d8af719bc351422d00a027d7c1cb"
+  },
+  {
+    "outputs": 8,
+    "configuration": "baseline",
+    "defined_values": 2024,
+    "excluded_zero_based_frames": [
+      188,
+      189,
+      190
+    ],
+    "left_edge_violations": 1945,
+    "centre_violations": 18,
+    "left_digest": "f3bd1e9ff4cda0b49381dfc356b77e72c572271ab44ecab4b356e767e5c874b2",
+    "centre_digest": "7b077536a92d178a88e49b8f7a94b12db289e2bd0069903deefb2ae63b25ed5c"
+  },
+  {
+    "outputs": 8,
+    "configuration": "tuned",
+    "defined_values": 2024,
+    "excluded_zero_based_frames": [
+      188,
+      189,
+      190
+    ],
+    "left_edge_violations": 1947,
+    "centre_violations": 12,
+    "left_digest": "2e5ce0c1578adfe8d6046a9b7fade3c1c2451ed15f2530c5b94235ddcea2a809",
+    "centre_digest": "0aaeb92989456991c85b1080640871788e8df7bb22f2913c86c8b76e41dba07e"
+  }
+]

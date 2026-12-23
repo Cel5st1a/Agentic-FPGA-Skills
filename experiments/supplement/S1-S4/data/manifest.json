@@ -1,0 +1,41 @@
+{
+  "csv_sha256": {
+    "tableS1_AMD.csv": "56f337624e95580e7de48997448ebc949e82c759a741f31802cf0c8bd4150281",
+    "tableS2_Intel.csv": "f9c26b1cde19a4afe03a82e50a0d1b4f307cbd289d27621407a0d79dc2e20999",
+    "tableS3_Gowin.csv": "6bc1102850f96f5a14b7a148c620cbbead30f8c0455c643f4904107af1c81b61",
+    "tableS4a_historical_runs.csv": "c0d659b0ef838dc23677b67cd8e08a4e054c57830751b42aa82f5d41ef2cf0ac",
+    "tableS4b_one_hour_runs.csv": "678ec1a2381726b600504b2f991ba714a4932b1accab8a15744b426d1bdea1f2",
+    "tableS4c_paired_statistics.csv": "8acf27cd828b0c3e9988f51cc134fa5277b3cf248fdec3f3d3bdabd3a99264ad"
+  },
+  "edition": "2026-12-13.1",
+  "format": "UTF-8 CSV, LF, NA for unavailable or inapplicable fields",
+  "generator": "generate.py",
+  "generator_sha256": "8cfe1fe6c01f80e616519a12d0e75146ecbc227b9fb125164d8443588082d6f6",
+  "rows": {
+    "tableS1_AMD.csv": 15,
+    "tableS2_Intel.csv": 16,
+    "tableS3_Gowin.csv": 15,
+    "tableS4a_historical_runs.csv": 92,
+    "tableS4b_one_hour_runs.csv": 8,
+    "tableS4c_paired_statistics.csv": 11
+  },
+  "source_sha256": {
+    "paper/notes/analysis/facts_ledger_v2.json": "2739653092c4f1c70ff1a2f6ca0c063bb9ae9cf5e2f2813812757cb8ccd4f9f8",
+    "paper/notes/review-sec4-3-20261213/author-response.md": "097c7e1c4b042e21a79fa549da8ce014c629cd5f5db04bac4cb7cb041cc947ab",
+    "rdtm-three-vendor-bundle/tables/exp1_equal_budget_anchor_2vendors.json": "30e13b8d806e7fc0e0db6d0ae3ce4be96e057484b45926b89abec2b2c5793190",
+    "rdtm-three-vendor-bundle/tables/exp1_skills_vs_noskills_3vendors.json": "98c2506d7c25fd30683f1374024495a635969e2752dac194aaedf1aec34d360a",
+    "rdtm-three-vendor-bundle/tables/exp2_cross_vendor_3vendors.json": "78d9a318da2f2195ec9ff1100674ec9b98bb235f214b4b3ce5b1defd840b2627",
+    "rdtm-three-vendor-bundle/tables/supp_amd_a1_same_bitstream_rtl.json": "778b9de6ae3dd388f50e10632ffc465caba165bcbb2d6ff3a0c8e54d16ca5767",
+    "rdtm-three-vendor-bundle/tables/supp_amd_a2_csynth_kernel_ii.json": "51283b20de91f4809a91b35618000c4ffce237d0000ad4f8ffaa10f289197ece",
+    "rdtm-three-vendor-bundle/tables/supp_gowin_g2_counter_audit.json": "a6649bff8f4c6fec8b414c6d432cf0adb19b06accc93aa5e58807a17c6236241",
+    "rdtm-three-vendor-bundle/tables/supp_intel_i2_exp2_sof_sha256.json": "2cf1bd36537424973e3c977a5e26670b569640abe8d3d093f36f33c6828ac6bf",
+    "rdtm-three-vendor-bundle/vendor-sources/amd/exp1_skills_vs_noskills_amd.json": "02fb76ea1bed1db4a60a84cbe24e4bdc95edd627a3e0d87d7916f453b8ffa90d",
+    "rdtm-three-vendor-bundle/vendor-sources/amd/exp2_15models_amd.json": "254210a1045a0ac2e32f7313d764d69ac96f4d32a55578c11168df7e2e72ecee",
+    "rdtm-three-vendor-bundle/vendor-sources/gowin/exp1_skills_vs_noskills_gowin.json": "896219847d81fd394c351f0ad01a8057065bb2e4a576ed1499a1def1db637eff",
+    "rdtm-three-vendor-bundle/vendor-sources/gowin/exp2_gowin_15models.json": "75aea1eed6fc695e8eb7eb962131b32d49c611f03b97e0e0f50823fe929a9371",
+    "rdtm-three-vendor-bundle/vendor-sources/intel/exp1_skills_vs_noskills_intel.json": "8e724581ba79992ef3f77b9f2a8d2c7b6224f0bad555a33c64c53c3a2b1093ed",
+    "rdtm-three-vendor-bundle/vendor-sources/supplemental/amd/a3_equal_budget_anchor_summary.json": "10fb982c84a7adf07fa7433e647f8a1ebe784fc1a85cb0e26abe5bf79506e3da",
+    "rdtm-three-vendor-bundle/vendor-sources/supplemental/gowin/g2_bare_counterexamples_forensics.json": "2fc9dd8983914af1bbf618c7c67c5fca18af5271dfd5b87de6a420ed08bb449e",
+    "rdtm-three-vendor-bundle/vendor-sources/supplemental/intel/i4_equal_budget_anchor_summary.json": "6419ad308d76d9da014bffce1bd5fe3323bab2a95367a5797b4d3b5b9808b925"
+  }
+}

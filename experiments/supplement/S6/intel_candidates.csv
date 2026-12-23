@@ -1,0 +1,10 @@
+arm,limit,candidate,precision,conv0,conv1,latent,G2_violations,status,DSP,ALMs,RAM_blocks,setup_ns,max_adapter_cycles,adapter_us,G4_values,G4_violations,G4_max_abs_error,G4_vs_G3_mismatches,report_choice,final_DSP_first,sof_sha256,G4_audit_sha256
+default,NA,candidate-01,"ap_fixed<20,5>",5,24,128,0,board verified,56,17756,45,4.218,3081,30.81,1024,0,0.0007999539375305176,0,False,False,ee1536b3065a4620f8fc330a22cea1cda383d7b7b67931930354bf9ab7c9f754,db0197a8c1253588f06e20b60c42abd20c518db40d60340b5089ce03fbbb57ae
+default,NA,candidate-02,"ap_fixed<25,9>",5,24,128,0,board verified,32,18914,55,4.223,2884,28.84,1024,0,0.0003744363784790039,0,True,False,eab07a5f8b2cb3d374c5d9b429b9867e6902835bff51cb97cca237981a6979a9,84a845f1c17db8d8550c40276976153a761645da7d4df5b6e474a008c8af644d
+default,NA,candidate-03,"ap_fixed<21,7>",5,24,128,43,failed G2,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,False,False,NA,NA
+capped,24,dsp-rf40-384-1024,"ap_fixed<25,9>",40,384,1024,0,board verified,3,18897,79,3.819,17972,179.72,1024,0,0.0003744363784790039,0,False,True,2d3b56d98daf8448d5145de0640343756531e4fc53adcf9dae67960e4f32b82d,ec8c6d1d196638dbaa90a217f6f0d76aa153448bfee77abe16914009c62cb78d
+capped,24,dsp-rf40-192-1024,"ap_fixed<25,9>",40,192,1024,0,board verified,4,18576,80,3.662,11635,116.35,1024,0,0.0003744363784790039,0,True,False,579943eee76d474a15bee0e677256410b923be94bf74beba0079bd3c2e43707c,c47d15936ce54533f467275fb439bdeff8efa5bc7c31e872b171ea25108b039c
+capped,24,dsp-rf20-96-512,"ap_fixed<25,9>",20,96,512,0,screened only,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,False,False,NA,NA
+capped,24,dsp-rf10-48-256,"ap_fixed<25,9>",10,48,256,0,screened only,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,False,False,NA,NA
+capped,24,dsp-rf20-96-512-w20,"ap_fixed<20,5>",20,96,512,0,screened only,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,False,False,NA,NA
+capped,24,dsp-rf40-192-1024-w24,"ap_fixed<24,8>",40,192,1024,0,screened only,NA,NA,NA,NA,NA,NA,NA,NA,NA,NA,False,False,NA,NA

@@ -1,0 +1,7 @@
+platform,request,source_run,reported_candidates,stopped_at_G2,screened_without_board_measurement,board_verified,source,claim_id,ledger_source,evidence_qualifier
+AMD,Default,paper-exp3-amd-codex-gpt62sol-acnn,3,1,0,2,vendor-sources/amd/exp5_prompt_and_constraints_amd.json#/exp5b/runs/0,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.
+AMD,DSP limit,paper-exp5-amd-codex-gpt62sol-acnn-dspcap,2,0,0,2,vendor-sources/amd/exp5_prompt_and_constraints_amd.json#/exp5b/runs/1,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.
+Intel,Default,runs/rdtm-exp2-waveform-e2e,3,1,0,2,vendor-sources/intel/exp5_summary_intel.json#/exp5b/default,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.
+Intel,DSP limit,runs/paper-exp5-intel-codex-gpt62sol-acnn-dspcap,6,0,4,2,vendor-sources/intel/exp5_summary_intel.json#/exp5b/capped,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.
+Gowin,Default,paper-exp1-final-gowin-codex-gpt62sol-asymmetric_cnn_fc,3,1,0,2,vendor-sources/gowin/exp5_prompt_and_constraints_gowin.json#/rows/3,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.
+Gowin,DSP limit,paper-exp5-gowin-codex-gpt62sol-asymmetric_cnn_fc-dspcap,3,1,0,2,vendor-sources/gowin/exp5_prompt_and_constraints_gowin.json#/rows/4,NA,NA,Run-level accounting from original vendor summaries and verified candidate records.

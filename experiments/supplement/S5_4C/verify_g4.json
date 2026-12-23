@@ -1,0 +1,26 @@
+[
+  {
+    "outputs_per_frame": 4,
+    "images_via_programming_record": "cb2547ba11393dd32d448e9a9dcf9a65077b2aec400d4b6a071e3a09e3c70c35",
+    "event_file": "runs/ours-de25-revb-r1/hardware-uart-g4/events.jsonl",
+    "event_sha256": "67276ef8b0a0a56aadce0dff2d0a62ebecc5f3745dba7b4e4882128738c8b2d5",
+    "frames": 256,
+    "matched_input_codes": 65536,
+    "matched_output_codes": 1024,
+    "observed_output_sha256": "9ebe71eb6965a1d3b8a31327a7956639150bdabbdcffff6abd0df128b8b9d3c9",
+    "max_abs_error": 0.0006132796406745911,
+    "violations": 0
+  },
+  {
+    "outputs_per_frame": 8,
+    "images_via_programming_record": "571d29598fee3d339d21a8ea9a2edc530e8597f284c4cc5972d4b07aee5948a1",
+    "event_file": "runs/pure-ae-de25-revb-r1/hardware-uart-g4/events.jsonl",
+    "event_sha256": "94713fc213845aabe734542f8bfc7a98ef824a1132864811d6ce017c64bb8f3f",
+    "frames": 256,
+    "matched_input_codes": 65536,
+    "matched_output_codes": 2048,
+    "observed_output_sha256": "8453609bb33b98fe09f016ea1d66f512da1af1c62324361c2739164c336b8453",
+    "max_abs_error": 0.0008032247424125671,
+    "violations": 0
+  }
+]
